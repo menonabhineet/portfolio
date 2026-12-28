@@ -20,6 +20,7 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Code2,
   Database,
   Server,
@@ -41,6 +42,7 @@ import {
   SlidersHorizontal,
   TrendingUp,
   Zap,
+  BookOpen,
 } from "lucide-react";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 
@@ -145,6 +147,14 @@ export default function Page() {
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedSkillFilter, setSelectedSkillFilter] = useState<string | null>(null);
+  const [expandedWorkStudies, setExpandedWorkStudies] = useState<Record<string, boolean>>({});
+
+  const toggleWorkStudies = (company: string) => {
+    setExpandedWorkStudies((prev) => ({
+      ...prev,
+      [company]: !prev[company],
+    }));
+  };
 
   // --- PROJECT CATEGORIES ---
   const categories = [
@@ -164,15 +174,15 @@ export default function Page() {
     const categoryAndSkillFiltered = resumeData.projects.filter((p) => {
       const matchesCategory =
         selectedCategory === "all" ||
-        (Array.isArray((p as any).categories) &&
-          (p as any).categories.includes(selectedCategory));
+        (Array.isArray(p.categories) &&
+          p.categories.includes(selectedCategory as "ai" | "fullstack" | "ml" | "viz"));
 
+      const skillLower = selectedSkillFilter?.toLowerCase() ?? "";
       const matchesSkill =
         !selectedSkillFilter ||
-        p.techStack.some(
-          (t) => t.toLowerCase() === selectedSkillFilter.toLowerCase()
-        ) ||
-        p.description.toLowerCase().includes(selectedSkillFilter.toLowerCase());
+        p.techStack.some((t) => t.toLowerCase() === skillLower) ||
+        (skillLower.length > 2 &&
+          p.description.toLowerCase().includes(skillLower));
 
       return matchesCategory && matchesSkill;
     });
@@ -187,8 +197,8 @@ export default function Page() {
         const { isMatch, score } = fuzzyMatchItem(searchQuery, [
           { text: p.title, weight: 3.5 },
           { text: p.techStack, weight: 2.5 },
-          { text: (p as any).impactBadges || [], weight: 2.0 },
-          { text: (p as any).categories || [], weight: 1.5 },
+          { text: p.impactBadges || [], weight: 2.0 },
+          { text: [...(p.categories || [])], weight: 1.5 },
           { text: p.description, weight: 1.0 },
         ]);
         return { project: p, isMatch, score };
@@ -198,6 +208,23 @@ export default function Page() {
 
     return scored.map((item) => item.project);
   }, [selectedCategory, searchQuery, selectedSkillFilter]);
+
+  const matchingWorkForSkill = useMemo(() => {
+    if (!selectedSkillFilter) return [];
+    const skillLower = selectedSkillFilter.toLowerCase();
+    return resumeData.work.filter((job) => {
+      const inBadges = job.badges.some((b) =>
+        b.toLowerCase().includes(skillLower)
+      );
+      const inStudies = (job.caseStudies || []).some((cs) =>
+        cs.stack.some((s) => s.toLowerCase().includes(skillLower))
+      );
+      const inDesc =
+        skillLower.length > 2 &&
+        job.description.some((d) => d.toLowerCase().includes(skillLower));
+      return inBadges || inStudies || inDesc;
+    });
+  }, [selectedSkillFilter]);
 
   const nextProject = useCallback(() => {
     if (filteredProjects.length <= 1) return;
@@ -500,10 +527,10 @@ export default function Page() {
             </span>
           </h1>
           <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-100 mb-6 tracking-tight leading-tight drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">
-            Data Engineer &amp; Full-Stack AI Developer.
+            Software, Data &amp; AI Engineer.
           </h2>
           <p className="text-base sm:text-lg text-slate-200 mb-10 max-w-2xl leading-relaxed drop-shadow-[0_2px_10px_rgba(5,8,20,0.95)] font-normal">
-            Master&apos;s student in Computer Science at UIC (4.0 GPA) with 2+ years of enterprise data engineering experience at LTIMindtree. I build high-performance data systems, scalable cloud ETL pipelines, and intelligent AI/RAG applications.
+            MS in Computer Science graduate from UIC (4.0 GPA) with 2+ years of enterprise data engineering experience at LTIMindtree. Currently building real-time multimodal AI memory and evaluation pipelines at BalanX Bio alongside distributed scraping, scheduling, and backend systems at Shop SCOUT.
           </p>
 
           {/* Action Buttons */}
@@ -542,10 +569,10 @@ export default function Page() {
           <div className="flex flex-wrap items-center gap-2.5 pt-6 border-t border-white/[0.08] w-full">
             <span className="text-xs font-mono text-slate-500 mr-2">Core Focus:</span>
             {[
-              { name: "Snowflake & Cloud ETL", icon: Database },
-              { name: "LLM & Multi-Agent RAG", icon: Cpu },
-              { name: "Next.js & React 19", icon: Server },
-              { name: "Systems & Compiler Design", icon: Code2 },
+              { name: "AI Memory & RAG Systems", icon: Cpu },
+              { name: "Distributed Backend & AWS", icon: Server },
+              { name: "Data Pipelines & SQL", icon: Database },
+              { name: "Next.js & TypeScript", icon: Code2 },
             ].map((item) => (
               <span
                 key={item.name}
@@ -573,12 +600,12 @@ export default function Page() {
               </p>
               <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono text-xs">
                 {[
-                  "Python & C++",
-                  "LLMs & RAG",
-                  "Snowflake & SQL",
-                  "Next.js & React 19",
-                  "Zustand & TypeScript",
-                  "Docker & Azure ADF",
+                  "Python & asyncio",
+                  "C# / .NET & T-SQL",
+                  "AWS (S3, SQS, Lambda)",
+                  "LLMs, RAG & Claude",
+                  "Snowflake & DynamoDB",
+                  "Next.js & TypeScript",
                 ].map((skill) => (
                   <li
                     key={skill}
@@ -600,8 +627,8 @@ export default function Page() {
                   <p className="text-[11px] text-slate-400 mt-0.5">Industry Exp</p>
                 </div>
                 <div className="rounded-2xl p-4 bg-slate-900/90 border border-white/[0.08] text-center shadow-lg">
-                  <p className="text-teal-400 font-bold text-lg font-mono">12+</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Shipped Projects</p>
+                  <p className="text-teal-400 font-bold text-lg font-mono">{resumeData.projects.length}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Featured Projects</p>
                 </div>
               </div>
             </div>
@@ -661,33 +688,40 @@ export default function Page() {
 
                     {/* Content Card */}
                     <div className="bg-slate-900/90 border border-white/[0.08] hover:border-teal-400/40 rounded-3xl p-4 sm:p-6 md:p-8 transition-all shadow-xl hover:-translate-y-1">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-2">
-                        <h3 className="text-base md:text-lg font-bold text-slate-100">
-                          {job.title} <span className="text-teal-400">@</span>{" "}
-                          {job.link ? (
-                            <a
-                              href={job.link}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="hover:underline hover:text-teal-300 transition-colors"
-                            >
-                              {job.company}
-                            </a>
-                          ) : (
-                            <span>{job.company}</span>
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-base md:text-lg font-bold text-slate-100">
+                            {job.title} <span className="text-teal-400">@</span>{" "}
+                            {job.link ? (
+                              <a
+                                href={job.link}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="hover:underline hover:text-teal-300 transition-colors"
+                              >
+                                {job.company}
+                              </a>
+                            ) : (
+                              <span>{job.company}</span>
+                            )}
+                          </h3>
+                          {job.workMode && (
+                            <span className="text-[10px] font-mono text-slate-400 bg-slate-800/80 border border-white/10 px-2 py-0.5 rounded-md">
+                              {job.workMode}
+                            </span>
                           )}
-                        </h3>
+                        </div>
 
                         {/* Mobile Only Date Badge */}
-                        <span className="md:hidden font-mono text-[10px] sm:text-xs text-slate-400 bg-slate-800/90 px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full w-fit mt-1 sm:mt-0 border border-white/10">
-                          {job.start} — {job.end}
+                        <span className="md:hidden font-mono text-[10px] sm:text-xs text-slate-400 bg-slate-800/90 px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full w-fit border border-white/10">
+                          {job.start} - {job.end}
                         </span>
                       </div>
 
                       {/* Impact Highlights Badges (Quantified Engineering Metrics) */}
-                      {(job as any).impactBadges && (job as any).impactBadges.length > 0 && (
+                      {job.impactBadges && job.impactBadges.length > 0 && (
                         <div className="flex flex-wrap gap-2 my-3.5">
-                          {(job as any).impactBadges.map((badge: string) => (
+                          {job.impactBadges.map((badge: string) => (
                             <span
                               key={badge}
                               className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-teal-300 bg-teal-950/40 border border-teal-500/25 px-2.5 py-1 rounded-lg"
@@ -726,6 +760,90 @@ export default function Page() {
                           <li>{job.description}</li>
                         )}
                       </ul>
+
+                      {/* Collapsible Engineering Case Studies Accordion */}
+                      {job.caseStudies && job.caseStudies.length > 0 && (
+                        <div className="mt-5 pt-4 border-t border-white/[0.08]">
+                          <button
+                            type="button"
+                            onClick={() => toggleWorkStudies(job.company)}
+                            aria-expanded={Boolean(expandedWorkStudies[job.company])}
+                            className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/70 hover:bg-slate-950 border border-white/[0.08] hover:border-teal-400/40 text-left transition-all cursor-pointer"
+                          >
+                            <span className="inline-flex items-center gap-2 text-xs font-mono text-teal-300 font-semibold">
+                              <BookOpen size={14} className="text-teal-400 flex-shrink-0" />
+                              <span>
+                                Engineering Case Studies ({job.caseStudies.length})
+                              </span>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+                              <span>
+                                {expandedWorkStudies[job.company] ? "Hide" : "Read deep dives"}
+                              </span>
+                              <ChevronDown
+                                size={15}
+                                className={`text-teal-400 transition-transform duration-200 ${
+                                  expandedWorkStudies[job.company] ? "rotate-180" : ""
+                                }`}
+                              />
+                            </span>
+                          </button>
+
+                          {expandedWorkStudies[job.company] && (
+                            <div className="mt-3 space-y-3">
+                              {job.caseStudies.map((study) => (
+                                <div
+                                  key={study.title}
+                                  className="rounded-2xl bg-slate-950/70 border border-white/[0.07] p-4 sm:p-5 space-y-2.5"
+                                >
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 className="text-sm font-semibold text-slate-100">
+                                      {study.title}
+                                    </h4>
+                                    {study.status && (
+                                      <span className="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-400/30 px-2 py-0.5 rounded-md">
+                                        {study.status}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {study.stack.map((tech) => (
+                                      <span
+                                        key={tech}
+                                        className="text-[10px] font-mono text-slate-400 bg-slate-900 border border-white/[0.07] px-2 py-0.5 rounded-md"
+                                      >
+                                        {tech}
+                                      </span>
+                                    ))}
+                                  </div>
+
+                                  <div className="space-y-1.5 text-xs text-slate-300 leading-relaxed pt-1">
+                                    <p>
+                                      <span className="font-mono text-slate-400 mr-1.5">
+                                        Problem:
+                                      </span>
+                                      {study.problem}
+                                    </p>
+                                    <p>
+                                      <span className="font-mono text-slate-400 mr-1.5">
+                                        Approach:
+                                      </span>
+                                      {study.approach}
+                                    </p>
+                                    <p>
+                                      <span className="font-mono text-teal-400 mr-1.5">
+                                        Result:
+                                      </span>
+                                      {study.result}
+                                    </p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -829,8 +947,8 @@ export default function Page() {
                       ? resumeData.projects.length
                       : resumeData.projects.filter(
                           (p) =>
-                            Array.isArray((p as any).categories) &&
-                            (p as any).categories.includes(cat.id)
+                            Array.isArray(p.categories) &&
+                            p.categories.includes(cat.id)
                         ).length;
 
                   return (
@@ -869,22 +987,43 @@ export default function Page() {
 
           {/* EMPTY STATE */}
           {filteredProjects.length === 0 ? (
-            <div className="bg-slate-900/60 border border-white/10 rounded-3xl p-12 text-center max-w-lg mx-auto">
+            <div className="bg-slate-900/60 border border-white/10 rounded-3xl p-10 text-center max-w-lg mx-auto">
               <FolderGit2 size={36} className="mx-auto text-slate-500 mb-3" />
-              <h3 className="text-base font-bold text-slate-200 font-mono">No matching projects found</h3>
-              <p className="text-xs text-slate-400 mt-1 mb-5">
-                Try searching for a different keyword or clearing active filters.
+              <h3 className="text-base font-bold text-slate-200 font-mono">
+                {selectedSkillFilter && matchingWorkForSkill.length > 0
+                  ? `${selectedSkillFilter} is showcased in Work Experience`
+                  : "No matching projects found"}
+              </h3>
+              <p className="text-xs text-slate-400 mt-1.5 mb-5 leading-relaxed">
+                {selectedSkillFilter && matchingWorkForSkill.length > 0
+                  ? `Used in production and internship work at ${matchingWorkForSkill
+                      .map((w) => w.company)
+                      .join(", ")}.`
+                  : "Try searching for a different keyword or clearing active filters."}
               </p>
-              <button
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedCategory("all");
-                  setSelectedSkillFilter(null);
-                }}
-                className="px-4 py-2 rounded-full bg-teal-400 text-slate-950 text-xs font-mono font-bold hover:bg-teal-300 transition-all cursor-pointer"
-              >
-                Reset All Filters
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                {selectedSkillFilter && matchingWorkForSkill.length > 0 && (
+                  <button
+                    onClick={() => {
+                      setSelectedSkillFilter(null);
+                      scrollToSection("experience");
+                    }}
+                    className="px-4 py-2 rounded-full bg-teal-400 text-slate-950 text-xs font-mono font-bold hover:bg-teal-300 transition-all cursor-pointer"
+                  >
+                    View in Experience
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedCategory("all");
+                    setSelectedSkillFilter(null);
+                  }}
+                  className="px-4 py-2 rounded-full bg-slate-800 border border-white/10 text-slate-200 text-xs font-mono font-semibold hover:border-teal-400 hover:text-teal-300 transition-all cursor-pointer"
+                >
+                  Reset All Filters
+                </button>
+              </div>
             </div>
           ) : projectViewMode === "3d" ? (
             /* VIEW MODE 1: 3D PERSPECTIVE CAROUSEL */
@@ -970,15 +1109,15 @@ export default function Page() {
                             <FolderGit2 size={24} />
                           </div>
                           <div className="flex items-center gap-2">
-                            {(project as any).liveUrl && (
+                            {project.liveUrl && (
                               <a
-                                href={(project as any).liveUrl}
+                                href={project.liveUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={() =>
                                   trackEvent("project_live_click", {
                                     project: project.title,
-                                    url: (project as any).liveUrl,
+                                    url: project.liveUrl ?? "",
                                   })
                                 }
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-medium transition-all shadow-[0_0_15px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer"
@@ -1019,19 +1158,19 @@ export default function Page() {
 
                         {/* Title */}
                         <h3 className="text-lg md:text-xl font-bold text-slate-100 mb-2 leading-tight group-hover:text-teal-300 transition-colors">
-                          {(project as any).liveUrl ? (
+                          {project.liveUrl ? (
                             <a
-                              href={(project as any).liveUrl}
+                              href={project.liveUrl}
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={() =>
                                 trackEvent("project_live_click", {
                                   project: project.title,
-                                  url: (project as any).liveUrl,
+                                  url: project.liveUrl ?? "",
                                 })
                               }
                               className="hover:text-teal-300 transition-colors"
-                              aria-label={`Open ${(project as any).title} live web application`}
+                              aria-label={`Open ${project.title} live web application`}
                             >
                               {project.title}
                             </a>
@@ -1057,9 +1196,9 @@ export default function Page() {
                         </h3>
 
                         {/* Quantified Impact Highlights Badges */}
-                        {(project as any).impactBadges && (project as any).impactBadges.length > 0 && (
+                        {project.impactBadges && project.impactBadges.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 mb-3">
-                            {(project as any).impactBadges.map((badge: string) => (
+                            {project.impactBadges.map((badge: string) => (
                               <span
                                 key={badge}
                                 className="inline-flex items-center gap-1 text-[10px] font-mono text-teal-300 bg-teal-950/50 border border-teal-500/30 px-2 py-0.5 rounded-md"
@@ -1115,15 +1254,15 @@ export default function Page() {
                         <FolderGit2 size={22} />
                       </div>
                       <div className="flex items-center gap-2">
-                        {(project as any).liveUrl && (
+                        {project.liveUrl && (
                           <a
-                            href={(project as any).liveUrl}
+                            href={project.liveUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() =>
                               trackEvent("project_live_click", {
                                 project: project.title,
-                                url: (project as any).liveUrl,
+                                url: project.liveUrl ?? "",
                               })
                             }
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-medium transition-all shadow-[0_0_15px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer"
@@ -1163,15 +1302,15 @@ export default function Page() {
                     </div>
 
                     <h3 className="text-lg md:text-xl font-bold text-slate-100 mb-2 group-hover:text-teal-300 transition-colors">
-                      {(project as any).liveUrl ? (
+                      {project.liveUrl ? (
                         <a
-                          href={(project as any).liveUrl}
+                          href={project.liveUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={() =>
                             trackEvent("project_live_click", {
                               project: project.title,
-                              url: (project as any).liveUrl,
+                              url: project.liveUrl ?? "",
                             })
                           }
                           className="hover:underline"
@@ -1201,9 +1340,9 @@ export default function Page() {
                     </h3>
 
                     {/* Quantified Impact Highlights Badges */}
-                    {(project as any).impactBadges && (project as any).impactBadges.length > 0 && (
+                    {project.impactBadges && project.impactBadges.length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mb-3.5">
-                        {(project as any).impactBadges.map((badge: string) => (
+                        {project.impactBadges.map((badge: string) => (
                           <span
                             key={badge}
                             className="inline-flex items-center gap-1 text-[11px] font-mono text-teal-300 bg-teal-950/40 border border-teal-500/25 px-2.5 py-0.5 rounded-md"
@@ -1283,7 +1422,7 @@ export default function Page() {
                     <p className="text-teal-400 font-mono text-sm mt-1">{edu.degree}</p>
                   </div>
                   <span className="font-mono text-xs text-slate-400 bg-slate-800/90 px-3.5 py-1 rounded-full whitespace-nowrap w-fit border border-white/10">
-                    {edu.start} — {edu.end}
+                    {edu.start} - {edu.end}
                   </span>
                 </div>
                 <p className="text-sm text-slate-300 leading-relaxed">{edu.description}</p>
@@ -1312,17 +1451,17 @@ export default function Page() {
                 skills: resumeData.skills.languages,
               },
               {
-                title: "Data Engineering & Cloud",
+                title: "Cloud, Data & Storage",
                 icon: Database,
                 skills: resumeData.skills.dataTools,
               },
               {
-                title: "Web Frameworks & Libraries",
+                title: "AI, Backend & Web Frameworks",
                 icon: Server,
                 skills: resumeData.skills.frameworks,
               },
               {
-                title: "Tools, Systems & DevOps",
+                title: "Systems, Testing & APIs",
                 icon: Terminal,
                 skills: resumeData.skills.devTools,
               },
@@ -1371,7 +1510,7 @@ export default function Page() {
             <p className="text-teal-400 font-mono mb-3 text-sm tracking-wide font-semibold">What&apos;s Next?</p>
             <h2 className="text-4xl sm:text-5xl font-extrabold text-white mb-4 drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">Get In Touch</h2>
             <p className="text-base text-slate-300 mb-8 leading-relaxed max-w-lg mx-auto">
-              Whether you have an opportunity in Data Engineering, AI/LLMs, or Full-Stack Systems, or want to discuss engineering challenges, my inbox is always open.
+              Whether you have an opportunity in Software, Backend, Data, or AI Engineering, or want to discuss distributed systems and applied AI, my inbox is always open.
             </p>
 
             {/* Direct Contact Options */}

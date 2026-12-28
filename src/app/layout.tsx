@@ -9,11 +9,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://menonabhineet.github.io/portfolio"),
   generator: "Abhineet Menon Portfolio Engine (https://github.com/menonabhineet/portfolio)",
   title: {
-    default: "Abhineet Menon | Portfolio | Full-Stack, AI & Data Engineer",
+    default: "Abhineet Menon | Portfolio | Software, Data & AI Engineer",
     template: "%s | Abhineet Menon",
   },
   description:
-    "Official portfolio of Abhineet Menon - Master's in Computer Science graduate from UIC (4.0 GPA), ex-Data Engineer at LTIMindtree. Specializing in AI/LLMs, RAG, Data, and Full-Stack Engineering.",
+    "Official portfolio of Abhineet Menon - MS in Computer Science graduate from UIC (4.0 GPA), ex-Senior Data Engineer at LTIMindtree, building AI and backend systems at BalanX Bio and Shop SCOUT.",
   keywords: [
     "Abhineet Menon",
     "Abhineet",
@@ -23,19 +23,27 @@ export const metadata: Metadata = {
     "Abhinith",
     "Abhinit",
     "Abhineet Chicago",
+    "Abhineet Austin",
     "Menon",
     "Abhineet Menon Portfolio",
     "Abhineet Menon UIC",
     "Abhineet Menon University of Illinois Chicago",
     "Abhineet Menon Software Engineer",
+    "Abhineet Menon Backend Engineer",
     "Abhineet Menon Data Engineer",
     "Abhineet Menon Full-Stack",
     "Abhineet Menon AI",
+    "Abhineet Menon BalanX Bio",
+    "Abhineet Menon Shop SCOUT",
     "Abhineet Menon LTIMindtree",
+    "Software Engineer",
+    "Backend Engineer",
     "Data Engineer",
     "AI Engineer",
     "RAG Systems",
     "LLM Evaluation",
+    "Distributed Systems",
+    "AWS",
     "Snowflake",
     "Next.js",
     "Compiler Design",
@@ -53,9 +61,9 @@ export const metadata: Metadata = {
     lastName: "Menon",
     username: "menonabhineet",
     gender: "male",
-    title: "Abhineet Menon | Portfolio | Full-Stack, AI & Data Engineer",
+    title: "Abhineet Menon | Portfolio | Software, Data & AI Engineer",
     description:
-      "Official portfolio of Abhineet Menon - Master's in Computer Science graduate from UIC (4.0 GPA), ex-Data Engineer at LTIMindtree. Specializing in AI/LLMs, RAG, Data, and Full-Stack Engineering.",
+      "Official portfolio of Abhineet Menon - MS in Computer Science graduate from UIC (4.0 GPA), ex-Senior Data Engineer at LTIMindtree, building AI and backend systems at BalanX Bio and Shop SCOUT.",
     url: "https://menonabhineet.github.io/portfolio",
     siteName: "Abhineet Menon",
     images: [
@@ -63,7 +71,7 @@ export const metadata: Metadata = {
         url: "/opengraph-image",
         width: 1200,
         height: 630,
-        alt: "Abhineet Menon - Full-Stack & AI Data Engineer",
+        alt: "Abhineet Menon - Software, Data & AI Engineer",
       },
     ],
     locale: "en_US",
@@ -83,9 +91,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Abhineet Menon | Portfolio | Full-Stack, AI & Data Engineer",
+    title: "Abhineet Menon | Portfolio | Software, Data & AI Engineer",
     description:
-      "MS CS student at UIC (4.0 GPA), ex-Senior Data Engineer at LTIMindtree. Full-Stack, AI & Data Engineering Portfolio.",
+      "MS CS graduate from UIC (4.0 GPA), ex-Senior Data Engineer at LTIMindtree, building AI and backend systems at BalanX Bio and Shop SCOUT.",
     images: ["/opengraph-image"],
     creator: "@menonabhineet",
   },
@@ -114,11 +122,17 @@ const jsonLd = {
       "email": "menonabhineet@gmail.com",
       "url": "https://menonabhineet.github.io/portfolio",
       "image": "https://menonabhineet.github.io/portfolio/opengraph-image",
-      "jobTitle": "Full-Stack & AI Data Engineer",
-      "worksFor": {
-        "@type": "Organization",
-        "name": "LTIMindtree",
-      },
+      "jobTitle": "Software, Data & AI Engineer",
+      "worksFor": [
+        {
+          "@type": "Organization",
+          "name": "BalanX Bio",
+        },
+        {
+          "@type": "Organization",
+          "name": "Shop SCOUT",
+        },
+      ],
       "alumniOf": [
         {
           "@type": "CollegeOrUniversity",
@@ -144,12 +158,17 @@ const jsonLd = {
         "Large Language Models",
         "Retrieval-Augmented Generation",
         "Distributed Systems",
+        "Backend Engineering",
         "Data Engineering",
         "Full-Stack Development",
+        "AWS",
         "Snowflake",
+        "SQL Server",
         "Next.js",
         "Python",
+        "C# / .NET",
         "TypeScript",
+        "Model Context Protocol",
         "Compiler Design",
       ],
       "hasPart": [
@@ -161,6 +180,18 @@ const jsonLd = {
           "operatingSystem": "All",
           "description":
             "Full-stack companion platform for Fantasy Premier League mini-leagues featuring real-time data sync with official FPL REST APIs and automated scoring.",
+          "author": {
+            "@id": "https://menonabhineet.github.io/portfolio/#person",
+          },
+        },
+        {
+          "@type": "WebApplication",
+          "name": "MCP & LLM Security Gateway Suite",
+          "url": "https://menonabhineet.github.io/QuilrAI-assessment/",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "All",
+          "description":
+            "Interactive visualizer and TypeScript monorepo implementing an MCP server, RBAC security gateway proxy, streaming PII guardrail, and resilient fallback router.",
           "author": {
             "@id": "https://menonabhineet.github.io/portfolio/#person",
           },
@@ -198,7 +229,7 @@ const jsonLd = {
       "name": "Abhineet Menon",
       "alternateName": ["Abhineet Menon Portfolio", "Portfolio - Abhineet Menon"],
       "description":
-        "Portfolio of Abhineet Menon - MS in Computer Science student at UIC, Data Engineer, and Full-Stack Developer.",
+        "Portfolio of Abhineet Menon - MS in Computer Science graduate from UIC (4.0 GPA), Software, Data, and AI Engineer.",
       "publisher": {
         "@id": "https://menonabhineet.github.io/portfolio/#person",
       },

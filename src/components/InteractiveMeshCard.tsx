@@ -345,7 +345,7 @@ export default function InteractiveMeshCard() {
         <div className="w-full mt-2 pt-2.5 border-t border-white/[0.08] flex items-center justify-between text-xs font-mono">
           <div className="flex items-center gap-1.5 text-slate-300">
             <MapPin size={13} className="text-teal-400" />
-            <span className="text-[11px] text-slate-300">Chicago, IL</span>
+            <span className="text-[11px] text-slate-300">Austin, TX</span>
           </div>
           <span className="text-[11px] font-semibold text-teal-300 bg-teal-500/10 px-2 py-0.5 rounded-full border border-teal-500/20">
             Open to Relocation

@@ -122,7 +122,7 @@ export const ResumeModal: React.FC<ResumeModalProps> = ({
         <div className="px-6 py-2.5 bg-slate-950/90 border-t border-white/[0.08] flex flex-wrap items-center justify-between text-xs font-mono text-slate-400">
           <span className="text-[11px]">Tip: Press &apos;ESC&apos; to exit viewer anytime</span>
           <div className="flex items-center gap-4 text-[11px]">
-            <span className="text-teal-400">Data Engineering • AI / RAG • Systems</span>
+            <span className="text-teal-400">AI Systems • Backend &amp; Data • Full-Stack</span>
             <a
               href="mailto:menonabhineet@gmail.com"
               className="text-slate-300 hover:text-teal-300 transition-colors underline decoration-teal-400/40"

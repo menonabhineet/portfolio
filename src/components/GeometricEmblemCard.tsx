@@ -198,7 +198,7 @@ export default function GeometricEmblemCard() {
               <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-400"></span>
             </span>
             <span className="text-slate-300 font-medium tracking-wide">
-              Full-Stack &amp; AI Engineer
+              Software, Data &amp; AI Engineer
             </span>
           </div>
           <span className="text-[10px] text-teal-300 font-semibold bg-teal-500/10 px-2 py-0.5 rounded-md border border-teal-500/20">

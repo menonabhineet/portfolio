@@ -98,7 +98,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: "nav-projects",
         title: "Jump to Featured Projects",
-        subtitle: "Explore 12+ RAG, Systems & Data Engineering projects",
+        subtitle: `Explore ${resumeData.projects.length} AI, Systems & Full-Stack projects`,
         category: "Navigation",
         icon: FolderGit2,
         keywords: ["projects", "code", "work", "apps"],
@@ -107,19 +107,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       {
         id: "nav-experience",
         title: "Jump to Work Experience",
-        subtitle: "LTIMindtree (Senior Data Engineer) & Internships",
+        subtitle: "BalanX Bio, Shop SCOUT & LTIMindtree (with case studies)",
         category: "Navigation",
         icon: Briefcase,
-        keywords: ["experience", "jobs", "history", "ltimindtree"],
+        keywords: ["experience", "jobs", "history", "balanx", "scout", "ltimindtree", "case studies"],
         action: () => scrollTo("experience"),
       },
       {
         id: "nav-skills",
         title: "Jump to Skills & Competencies",
-        subtitle: "Languages, Cloud Data Tools, AI/RAG & Frameworks",
+        subtitle: "Languages, AWS & Cloud Data, AI/RAG & Backend Systems",
         category: "Navigation",
         icon: Sparkles,
-        keywords: ["skills", "languages", "python", "snowflake", "sql", "react", "nextjs"],
+        keywords: ["skills", "languages", "python", "aws", "csharp", "dotnet", "snowflake", "sql", "react", "nextjs", "mcp"],
         action: () => scrollTo("skills"),
       },
       {
@@ -306,7 +306,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command, project, skill (e.g. 'resume', 'RAG', 'Snowflake')..."
+            placeholder="Type a command, project, or skill (e.g. 'resume', 'AWS', 'RAG', 'MCP')..."
             className="w-full bg-transparent text-slate-100 text-sm placeholder-slate-500 focus:outline-none font-sans"
           />
           {query && (

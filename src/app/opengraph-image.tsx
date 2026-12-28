@@ -103,7 +103,7 @@ export default async function OpenGraphImage() {
               letterSpacing: "-0.01em",
             }}
           >
-            Full-Stack &amp; AI Data Engineer
+            Software, Data &amp; AI Engineer
           </div>
 
           <div
@@ -115,7 +115,7 @@ export default async function OpenGraphImage() {
               marginTop: "6px",
             }}
           >
-            Specializing in High-Throughput Pipelines, RAG Architectures, Snowflake Migrations, and Real-Time Web Applications.
+            Specializing in Applied AI Systems, Distributed Pipelines, Cloud Backends, and Full-Stack Web Applications.
           </div>
         </div>
 
@@ -137,7 +137,7 @@ export default async function OpenGraphImage() {
               alignItems: "center",
             }}
           >
-            {["Python", "Snowflake", "SQL", "Next.js", "TypeScript", "RAG / LLMs", "AWS"].map((tech) => (
+            {["Python", "C# / .NET", "AWS", "SQL", "Snowflake", "Next.js", "AI / RAG"].map((tech) => (
               <div
                 key={tech}
                 style={{

@@ -1,9 +1,9 @@
 # Abhineet Menon - Portfolio
 
-> **Data Engineer & Full-Stack AI Developer**  
+> **Software, Data & AI Engineer**  
 > MS in Computer Science @ University of Illinois Chicago (4.0 GPA)
 
-Personal portfolio website showcasing experience in enterprise Data Engineering (Snowflake, ETL pipelines, Azure ADF), Full-Stack Systems, and AI/RAG architectures.
+Personal portfolio website showcasing work in Applied AI Systems (BalanX Bio), Distributed Backend & Data Pipelines (Shop SCOUT), Enterprise Data Engineering (LTIMindtree), and Full-Stack / RAG projects.
 
 ---
 
@@ -13,7 +13,8 @@ Personal portfolio website showcasing experience in enterprise Data Engineering 
 - **Dual Project View**: Switch between a 3D Perspective Carousel and a Responsive Grid.
 - **Typo-Tolerant Fuzzy Search & Command Palette (`Ctrl+K`)**: Rapid keyword search across projects, skills, and actions.
 - **In-App Resume PDF Viewer**: Preview and download official resume directly within the app.
-- **Evidence-Based Skill Linking**: Cross-reference technologies directly to real-world project implementations.
+- **Collapsible Engineering Case Studies**: Expandable Problem / Approach / Result deep dives directly inside experience cards.
+- **Evidence-Based Skill Linking**: Cross-reference technologies to matching projects and work experience.
 
 ---
 
