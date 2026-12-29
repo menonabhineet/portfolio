@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import {
   Search,
   FileText,
@@ -17,6 +17,7 @@ import {
   ArrowRight,
   X,
   CornerDownLeft,
+  Cpu,
 } from "lucide-react";
 import { resumeData } from "@/data/resume-data";
 import { fuzzyMatchItem } from "@/lib/fuzzy";
@@ -26,6 +27,9 @@ interface CommandPaletteProps {
   onClose: () => void;
   onOpenResume: () => void;
   onSelectProject?: (projectTitle: string) => void;
+  fxEnabled?: boolean;
+  onToggleFx?: () => void;
+  onScrollTo?: (id: string) => void;
 }
 
 interface CommandItem {
@@ -43,6 +47,9 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onClose,
   onOpenResume,
   onSelectProject,
+  fxEnabled = true,
+  onToggleFx,
+  onScrollTo,
 }) => {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -50,28 +57,31 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const scrollTo = (id: string) => {
-    onClose();
-    const element = document.getElementById(id);
-    if (element) {
+  const scrollTo = useCallback(
+    (id: string) => {
+      onClose();
       setTimeout(() => {
-        element.scrollIntoView({ behavior: "smooth" });
-      }, 50);
-    }
-  };
+        if (onScrollTo) {
+          onScrollTo(id);
+        } else {
+          document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+        }
+      }, 60);
+    },
+    [onClose, onScrollTo]
+  );
 
-  const copyEmail = () => {
+  const copyEmail = useCallback(() => {
     navigator.clipboard.writeText(resumeData.contact.email);
     setCopiedEmail(true);
     setTimeout(() => {
       setCopiedEmail(false);
       onClose();
     }, 1200);
-  };
+  }, [onClose]);
 
   const commands: CommandItem[] = useMemo(() => {
     const list: CommandItem[] = [
-      // Quick Actions
       {
         id: "view-resume",
         title: "View Official Resume (PDF)",
@@ -93,8 +103,26 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         keywords: ["email", "contact", "message", "hire"],
         action: copyEmail,
       },
-
-      // Navigation
+      ...(onToggleFx
+        ? [
+            {
+              id: "toggle-3d-fx",
+              title: fxEnabled
+                ? "Switch 3D WebGL Engine to Lite Mode"
+                : "Enable 3D WebGL Engine",
+              subtitle: fxEnabled
+                ? "Disable 3D shaders and binary rain for low power mode"
+                : "Activate 3D morphing manifold and plasma binary rain",
+              category: "Actions" as const,
+              icon: Cpu,
+              keywords: ["3d", "webgl", "fx", "lite", "performance", "gpu"],
+              action: () => {
+                onToggleFx();
+                onClose();
+              },
+            },
+          ]
+        : []),
       {
         id: "nav-projects",
         title: "Jump to Featured Projects",
@@ -110,16 +138,38 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         subtitle: "BalanX Bio, Shop SCOUT & LTIMindtree (with case studies)",
         category: "Navigation",
         icon: Briefcase,
-        keywords: ["experience", "jobs", "history", "balanx", "scout", "ltimindtree", "case studies"],
+        keywords: [
+          "experience",
+          "jobs",
+          "history",
+          "balanx",
+          "scout",
+          "ltimindtree",
+          "case studies",
+        ],
         action: () => scrollTo("experience"),
       },
       {
         id: "nav-skills",
-        title: "Jump to Skills & Competencies",
-        subtitle: "Languages, AWS & Cloud Data, AI/RAG & Backend Systems",
+        title: "Jump to 3D Skills Constellation",
+        subtitle: "Interactive 3D skill sphere and evidence inspector",
         category: "Navigation",
         icon: Sparkles,
-        keywords: ["skills", "languages", "python", "aws", "csharp", "dotnet", "snowflake", "sql", "react", "nextjs", "mcp"],
+        keywords: [
+          "skills",
+          "constellation",
+          "globe",
+          "languages",
+          "python",
+          "aws",
+          "csharp",
+          "dotnet",
+          "snowflake",
+          "sql",
+          "react",
+          "nextjs",
+          "mcp",
+        ],
         action: () => scrollTo("skills"),
       },
       {
@@ -140,8 +190,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         keywords: ["contact", "message", "email", "form", "reach out"],
         action: () => scrollTo("contact"),
       },
-
-      // Social Links
       {
         id: "social-linkedin",
         title: "Open LinkedIn Profile",
@@ -168,18 +216,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
-    // Add Projects to Search
     resumeData.projects.forEach((proj) => {
       list.push({
         id: `proj-${proj.title}`,
         title: proj.title,
-        subtitle: proj.techStack.slice(0, 4).join(" • "),
+        subtitle: proj.techStack.slice(0, 4).join(" | "),
         category: "Projects",
         icon: FolderGit2,
         keywords: [
           proj.title.toLowerCase(),
           ...proj.techStack.map((t) => t.toLowerCase()),
-          ...((proj as any).categories || []),
+          ...(proj.categories || []),
         ],
         action: () => {
           onClose();
@@ -191,12 +238,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         },
       });
 
-      // Quick launch action for projects with hosted liveUrl
-      if ((proj as any).liveUrl) {
+      if (proj.liveUrl) {
+        const liveHref = proj.liveUrl;
         list.push({
           id: `launch-${proj.title}`,
           title: `Launch ${proj.title} (Live App)`,
-          subtitle: (proj as any).liveUrl,
+          subtitle: liveHref,
           category: "Actions",
           icon: ExternalLink,
           keywords: [
@@ -211,14 +258,23 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           ],
           action: () => {
             onClose();
-            window.open((proj as any).liveUrl, "_blank", "noopener,noreferrer");
+            window.open(liveHref, "_blank", "noopener,noreferrer");
           },
         });
       }
     });
 
     return list;
-  }, [copiedEmail, onClose, onOpenResume, onSelectProject]);
+  }, [
+    copiedEmail,
+    copyEmail,
+    scrollTo,
+    onClose,
+    onOpenResume,
+    onSelectProject,
+    fxEnabled,
+    onToggleFx,
+  ]);
 
   const filteredCommands = useMemo(() => {
     if (!query.trim()) return commands;
@@ -238,11 +294,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     return scored.map((item) => item.cmd);
   }, [commands, query]);
 
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [filteredCommands]);
+  const activeSelectedIndex =
+    filteredCommands.length > 0
+      ? Math.min(selectedIndex, filteredCommands.length - 1)
+      : 0;
 
-  // Handle keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isOpen) return;
@@ -262,7 +318,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         );
       } else if (e.key === "Enter" && filteredCommands.length > 0) {
         e.preventDefault();
-        const selected = filteredCommands[selectedIndex];
+        const selected = filteredCommands[activeSelectedIndex];
         if (selected) {
           selected.action();
         }
@@ -271,15 +327,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, filteredCommands, selectedIndex, onClose]);
+  }, [isOpen, filteredCommands, activeSelectedIndex, onClose]);
 
-  // Focus input on open
   useEffect(() => {
     if (isOpen) {
-      setQuery("");
-      setSelectedIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const timer = setTimeout(() => {
+        setQuery("");
+        setSelectedIndex(0);
+        inputRef.current?.focus();
+      }, 20);
       document.body.style.overflow = "hidden";
+      return () => {
+        clearTimeout(timer);
+        document.body.style.overflow = "unset";
+      };
     } else {
       document.body.style.overflow = "unset";
     }
@@ -288,72 +349,75 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-start justify-center pt-16 sm:pt-24 px-4 pb-6 animate-in fade-in duration-150">
-      {/* Backdrop */}
+    <div className="fixed inset-0 z-[110] flex items-start justify-center pt-16 sm:pt-24 px-4 pb-6">
       <div
-        className="absolute inset-0 bg-[#02040a]/80 backdrop-blur-md"
+        className="absolute inset-0 bg-black/75"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Palette Card */}
-      <div className="relative w-full max-w-xl bg-slate-900/95 border border-teal-500/30 rounded-3xl shadow-[0_0_50px_rgba(45,212,191,0.2)] overflow-hidden z-10 backdrop-blur-2xl flex flex-col max-h-[80vh]">
-        {/* Search Input Bar */}
-        <div className="flex items-center px-4 py-3.5 border-b border-white/10 bg-slate-950/70">
+      <div
+        data-lenis-prevent
+        className="relative w-full max-w-xl bg-[#080a0f] border border-white/[0.14] shadow-2xl overflow-hidden z-10 flex flex-col max-h-[80vh]"
+      >
+        <div className="flex items-center px-4 py-3.5 border-b border-white/[0.09] bg-[#050608]">
           <Search size={18} className="text-teal-400 mr-3 flex-shrink-0" />
           <input
             ref={inputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command, project, or skill (e.g. 'resume', 'AWS', 'RAG', 'MCP')..."
-            className="w-full bg-transparent text-slate-100 text-sm placeholder-slate-500 focus:outline-none font-sans"
+            placeholder="Type a command, project, or skill (e.g. 'resume', 'AWS', 'RAG', '3d')..."
+            className="w-full bg-transparent text-[#f4f5f7] text-sm placeholder-[#8b92a1] focus:outline-none font-sans"
           />
           {query && (
             <button
+              type="button"
               onClick={() => setQuery("")}
-              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="p-1 text-[#8b92a1] hover:text-white hover:bg-white/10 transition-colors"
             >
               <X size={16} />
             </button>
           )}
-          <span className="hidden sm:inline-block ml-2 px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-800 text-slate-400 border border-white/10">
-            ESC to close
+          <span className="hidden sm:inline-block ml-2 px-2 py-0.5 text-[10px] font-mono bg-[#080a0f] text-[#8b92a1] border border-white/[0.1]">
+            ESC
           </span>
         </div>
 
-        {/* Results List */}
         <div
           ref={listRef}
           className="flex-1 overflow-y-auto p-2 space-y-1 custom-scrollbar"
         >
           {filteredCommands.length === 0 ? (
-            <div className="py-12 text-center text-slate-500 text-sm font-mono">
+            <div className="py-12 text-center text-[#8b92a1] text-sm font-mono">
               <p>No matching commands or projects found.</p>
-              <p className="text-xs text-slate-600 mt-1">Try searching &apos;resume&apos;, &apos;rag&apos;, or &apos;snowflake&apos;</p>
+              <p className="text-xs text-[#8b92a1]/70 mt-1">
+                Try searching &apos;3d&apos;, &apos;resume&apos;, or &apos;rag&apos;
+              </p>
             </div>
           ) : (
             filteredCommands.map((cmd, idx) => {
-              const isSelected = idx === selectedIndex;
+              const isSelected = idx === activeSelectedIndex;
               const Icon = cmd.icon;
 
               return (
                 <button
                   key={cmd.id}
+                  type="button"
                   onClick={() => cmd.action()}
                   onMouseEnter={() => setSelectedIndex(idx)}
-                  className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-left transition-all cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3.5 py-3 text-left transition-colors cursor-pointer ${
                     isSelected
-                      ? "bg-teal-400/15 border border-teal-400/30 text-white shadow-sm"
-                      : "text-slate-300 hover:bg-white/[0.04] border border-transparent"
+                      ? "bg-teal-400/10 border border-teal-400/40 text-white"
+                      : "text-[#d6dce6] hover:bg-white/[0.04] border border-transparent"
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 pr-2">
                     <div
-                      className={`p-2 rounded-xl border flex-shrink-0 ${
+                      className={`p-2 border flex-shrink-0 ${
                         isSelected
-                          ? "bg-teal-400 text-slate-950 border-teal-400"
-                          : "bg-slate-800/80 text-teal-400 border-white/10"
+                          ? "bg-teal-400 text-[#050608] border-teal-400"
+                          : "bg-[#050608] text-teal-400 border-white/[0.1]"
                       }`}
                     >
                       <Icon size={16} />
@@ -363,19 +427,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                         <span className="text-sm font-semibold truncate">
                           {cmd.title}
                         </span>
-                        <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-md bg-slate-800 text-slate-400 border border-white/5">
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#050608] text-[#8b92a1] border border-white/[0.07]">
                           {cmd.category}
                         </span>
                       </div>
                       {cmd.subtitle && (
-                        <p className="text-xs text-slate-400 truncate mt-0.5">
+                        <p className="text-xs text-[#8b92a1] truncate mt-0.5">
                           {cmd.subtitle}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center text-slate-500 flex-shrink-0">
+                  <div className="flex items-center text-[#8b92a1] flex-shrink-0">
                     {isSelected ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-mono text-teal-300">
                         <span>Select</span>
@@ -391,17 +455,24 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           )}
         </div>
 
-        {/* Footer Shortcut Bar */}
-        <div className="px-4 py-2.5 bg-slate-950/80 border-t border-white/[0.08] flex items-center justify-between text-[11px] font-mono text-slate-400">
+        <div className="px-4 py-2.5 bg-[#050608] border-t border-white/[0.08] flex items-center justify-between text-[11px] font-mono text-[#8b92a1]">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-white/10 text-[10px]">↑↓</kbd> navigate
+              <kbd className="px-1.5 py-0.5 bg-[#080a0f] border border-white/[0.1] text-[10px]">
+                ↑↓
+              </kbd>{" "}
+              navigate
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-white/10 text-[10px]">↵</kbd> choose
+              <kbd className="px-1.5 py-0.5 bg-[#080a0f] border border-white/[0.1] text-[10px]">
+                ↵
+              </kbd>{" "}
+              choose
             </span>
           </div>
-          <span className="text-teal-400 font-semibold">{filteredCommands.length} results</span>
+          <span className="text-teal-400 font-semibold">
+            {filteredCommands.length} results
+          </span>
         </div>
       </div>
     </div>

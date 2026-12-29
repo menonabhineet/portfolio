@@ -1,54 +1,75 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { motion, AnimatePresence } from "framer-motion";
 import { resumeData } from "@/data/resume-data";
-import { MatrixBackground } from "@/components/MatrixBackground";
 import { ResumeModal } from "@/components/ResumeModal";
 import { CommandPalette } from "@/components/CommandPalette";
 import { ViewCounter } from "@/components/ViewCounter";
-import InteractiveMeshCard from "@/components/InteractiveMeshCard";
-import GeometricEmblemCard from "@/components/GeometricEmblemCard";
+import type {
+  DragSpinState,
+  MilestoneShape,
+} from "@/components/InteractiveLabCanvas";
+import {
+  SmoothScrollProvider,
+  useSmoothScroll,
+} from "@/components/SmoothScrollProvider";
+import {
+  DecodeText,
+  LabHud,
+  ScrollProgressBar,
+  SectionHeader,
+} from "@/components/LabPrimitives";
+import { LabExperienceSection } from "@/components/LabExperienceSection";
+import { LabProjectsSection } from "@/components/LabProjectsSection";
+import { SkillConstellation3D } from "@/components/SkillConstellation3D";
 import { fuzzyMatchItem } from "@/lib/fuzzy";
 import { trackEvent } from "@/lib/analytics";
 import {
   Github,
   Linkedin,
-  Mail,
-  ArrowUpRight,
-  FolderGit2,
   Send,
   Menu,
   X,
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  Code2,
-  Database,
-  Server,
-  Terminal,
-  GraduationCap,
-  Briefcase,
-  Layers,
   Copy,
   Check,
-  MapPin,
   Sparkles,
-  Cpu,
-  Keyboard,
   ArrowRight,
-  LayoutGrid,
-  Rotate3d,
   FileText,
   Search,
-  SlidersHorizontal,
-  TrendingUp,
-  Zap,
-  BookOpen,
+  MapPin,
+  Move,
 } from "lucide-react";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 
-// --- CONTACT FORM COMPONENT ---
+const InteractiveLabCanvas = dynamic(
+  () => import("@/components/InteractiveLabCanvas"),
+  { ssr: false }
+);
+
+const PROJECT_CATEGORIES = [
+  { id: "all", label: "All Projects" },
+  { id: "ai", label: "AI & RAG" },
+  { id: "fullstack", label: "Full-Stack & Systems" },
+  { id: "ml", label: "Machine Learning" },
+  { id: "viz", label: "Data & Viz" },
+] as const;
+
+const COMPANY_TO_SHAPE: Record<
+  string,
+  { shape: MilestoneShape; label: string }
+> = {
+  "BalanX Bio": { shape: "brain", label: "NEURAL MEMORY" },
+  "Shop SCOUT": { shape: "pipeline", label: "DUAL PIPELINE" },
+  LTIMindtree: { shape: "snowflake", label: "ETL PRISM" },
+  "Abner Security": { shape: "shield", label: "HEX SHIELD" },
+  "Innovatiive Creators": { shape: "pillars", label: "TELEMETRY" },
+};
+
 const ContactForm = () => {
-  const [status, setStatus] = useState<"idle" | "submitting" | "success">("idle");
+  const [status, setStatus] = useState<"idle" | "submitting" | "success">(
+    "idle"
+  );
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -67,14 +88,20 @@ const ContactForm = () => {
       }?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       setStatus("success");
       setTimeout(() => setStatus("idle"), 3000);
-    }, 1000);
+    }, 600);
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-8 space-y-4 max-w-lg mx-auto text-left">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <form
+      onSubmit={handleSubmit}
+      className="mt-10 space-y-6 max-w-xl mx-auto text-left"
+    >
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div>
-          <label htmlFor="contact-name" className="block text-xs font-mono text-slate-400 mb-1.5 ml-1">
+          <label
+            htmlFor="contact-name"
+            className="block text-[11px] font-mono uppercase tracking-[0.16em] text-[#8b92a1] mb-2"
+          >
             Your Name
           </label>
           <input
@@ -82,12 +109,15 @@ const ContactForm = () => {
             required
             type="text"
             name="name"
-            className="block w-full rounded-2xl border border-white/10 bg-slate-900/90 p-3.5 text-slate-200 placeholder-slate-500 focus:border-teal-400 focus:ring-1 focus:ring-teal-400 focus:outline-none transition-all text-sm shadow-inner"
-            placeholder="e.g. Alex Morgan"
+            className="block w-full bg-transparent border-b border-white/[0.16] py-2.5 text-[#f4f5f7] placeholder-[#8b92a1]/50 focus:border-teal-400 focus:outline-none transition-colors text-sm"
+            placeholder="Alex Morgan"
           />
         </div>
         <div>
-          <label htmlFor="contact-email" className="block text-xs font-mono text-slate-400 mb-1.5 ml-1">
+          <label
+            htmlFor="contact-email"
+            className="block text-[11px] font-mono uppercase tracking-[0.16em] text-[#8b92a1] mb-2"
+          >
             Your Email
           </label>
           <input
@@ -95,87 +125,157 @@ const ContactForm = () => {
             required
             type="email"
             name="email"
-            className="block w-full rounded-2xl border border-white/10 bg-slate-900/90 p-3.5 text-slate-200 placeholder-slate-500 focus:border-teal-400 focus:ring-1 focus:ring-teal-400 focus:outline-none transition-all text-sm shadow-inner"
+            className="block w-full bg-transparent border-b border-white/[0.16] py-2.5 text-[#f4f5f7] placeholder-[#8b92a1]/50 focus:border-teal-400 focus:outline-none transition-colors text-sm"
             placeholder="alex@company.com"
           />
         </div>
       </div>
       <div>
-        <label htmlFor="contact-message" className="block text-xs font-mono text-slate-400 mb-1.5 ml-1">
+        <label
+          htmlFor="contact-message"
+          className="block text-[11px] font-mono uppercase tracking-[0.16em] text-[#8b92a1] mb-2"
+        >
           Message
         </label>
         <textarea
           id="contact-message"
           required
           name="message"
-          rows={4}
-          className="block w-full rounded-2xl border border-white/10 bg-slate-900/90 p-3.5 text-slate-200 placeholder-slate-500 focus:border-teal-400 focus:ring-1 focus:ring-teal-400 focus:outline-none transition-all text-sm shadow-inner"
+          rows={3}
+          className="block w-full bg-transparent border-b border-white/[0.16] py-2.5 text-[#f4f5f7] placeholder-[#8b92a1]/50 focus:border-teal-400 focus:outline-none transition-colors text-sm resize-none"
           placeholder="Hi Abhineet, let's discuss an engineering role..."
         />
       </div>
-      <button
-        type="submit"
-        disabled={status === "submitting"}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-teal-400 text-slate-950 px-6 py-4 text-sm font-semibold hover:bg-teal-300 hover:shadow-[0_0_30px_rgba(45,212,191,0.45)] hover:scale-[1.01] transition-all duration-300 disabled:opacity-50 cursor-pointer"
-      >
-        {status === "submitting" ? (
-          "Preparing Email..."
-        ) : status === "success" ? (
-          "Opening Mail Client..."
-        ) : (
-          <>
-            <span>Send Direct Message</span>
-            <Send size={16} />
-          </>
-        )}
-      </button>
+      <div className="pt-2">
+        <button
+          type="submit"
+          disabled={status === "submitting"}
+          className="w-full inline-flex items-center justify-center gap-2 bg-[#f4f5f7] text-[#050608] px-6 py-3.5 text-sm font-semibold hover:bg-teal-300 transition-colors disabled:opacity-50 cursor-pointer"
+        >
+          {status === "submitting" ? (
+            "Preparing Email..."
+          ) : status === "success" ? (
+            "Opening Mail Client..."
+          ) : (
+            <>
+              <span>Send Direct Message</span>
+              <Send size={15} />
+            </>
+          )}
+        </button>
+      </div>
     </form>
   );
 };
 
-export default function Page() {
+function InteractiveLabShell() {
+  const { scrollTo, setPaused } = useSmoothScroll();
+
   const [activeSection, setActiveSection] = useState("hero");
+  const [selectedCompany, setSelectedCompany] = useState(
+    resumeData.work[0]?.company ?? "BalanX Bio"
+  );
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
-  const [projectViewMode, setProjectViewMode] = useState<"3d" | "grid">("3d");
+  const [projectViewMode, setProjectViewMode] = useState<"index" | "showcase">(
+    "index"
+  );
 
-  // Modals state
+  const [fxEnabled, setFxEnabled] = useState(true);
+
   const [isResumeModalOpen, setIsResumeModalOpen] = useState(false);
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
-  // Search & Filter State
+  const dragSpinRef = useRef<DragSpinState>({
+    rotX: 0,
+    rotY: 0,
+    velX: 0,
+    velY: 0,
+    dragging: false,
+  });
+  const lastDragPtrRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const heroStageRef = useRef<HTMLDivElement | null>(null);
+  const aboutStageRef = useRef<HTMLDivElement | null>(null);
+  const experienceStageRef = useRef<HTMLDivElement | null>(null);
+  const stageAnchors = useMemo(
+    () => ({
+      hero: heroStageRef,
+      about: aboutStageRef,
+      experience: experienceStageRef,
+    }),
+    []
+  );
+
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedSkillFilter, setSelectedSkillFilter] = useState<string | null>(null);
-  const [expandedWorkStudies, setExpandedWorkStudies] = useState<Record<string, boolean>>({});
-
-  const toggleWorkStudies = (company: string) => {
-    setExpandedWorkStudies((prev) => ({
-      ...prev,
-      [company]: !prev[company],
-    }));
-  };
-
-  // --- PROJECT CATEGORIES ---
-  const categories = [
-    { id: "all", label: "All Projects" },
-    { id: "ai", label: "AI & RAG" },
-    { id: "fullstack", label: "Full-Stack & Systems" },
-    { id: "ml", label: "Machine Learning" },
-    { id: "viz", label: "Data & Viz" },
-  ] as const;
-
+  const [selectedSkillFilter, setSelectedSkillFilter] = useState<string | null>(
+    null
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [currentProjectIndex, setCurrentProjectIndex] = useState(0);
 
-  // Filtered Projects based on Category, Fuzzy Search Query, and Active Skill Filter
+  useEffect(() => {
+    setPaused(isResumeModalOpen || isCommandPaletteOpen);
+  }, [isResumeModalOpen, isCommandPaletteOpen, setPaused]);
+
+  // Determine active 3D Milestone Sculpture & Stage Side from scroll + company
+  const { targetShape, stageSide } = useMemo<{
+    targetShape: MilestoneShape;
+    stageSide: "right" | "left" | "center";
+  }>(() => {
+    switch (activeSection) {
+      case "hero":
+        return {
+          targetShape: "lattice",
+          stageSide: "right",
+        };
+      case "about":
+        return {
+          targetShape: "helix",
+          stageSide: "right",
+        };
+      case "experience": {
+        const mapped = COMPANY_TO_SHAPE[selectedCompany] ?? {
+          shape: "brain" as MilestoneShape,
+          label: "NEURAL MEMORY",
+        };
+        return {
+          targetShape: mapped.shape,
+          stageSide: "left",
+        };
+      }
+      case "projects":
+        return {
+          targetShape: "ring",
+          stageSide: "center",
+        };
+      case "education":
+      case "skills":
+        return {
+          targetShape: "dome",
+          stageSide: "center",
+        };
+      case "contact":
+        return {
+          targetShape: "torus",
+          stageSide: "center",
+        };
+      default:
+        return {
+          targetShape: "lattice",
+          stageSide: "right",
+        };
+    }
+  }, [activeSection, selectedCompany]);
+
   const filteredProjects = useMemo(() => {
-    // 1. Initial filter by category & active skill
     const categoryAndSkillFiltered = resumeData.projects.filter((p) => {
       const matchesCategory =
         selectedCategory === "all" ||
         (Array.isArray(p.categories) &&
-          p.categories.includes(selectedCategory as "ai" | "fullstack" | "ml" | "viz"));
+          p.categories.includes(
+            selectedCategory as "ai" | "fullstack" | "ml" | "viz"
+          ));
 
       const skillLower = selectedSkillFilter?.toLowerCase() ?? "";
       const matchesSkill =
@@ -191,7 +291,6 @@ export default function Page() {
       return categoryAndSkillFiltered;
     }
 
-    // 2. Multi-field fuzzy matching with weighted scoring
     const scored = categoryAndSkillFiltered
       .map((p) => {
         const { isMatch, score } = fuzzyMatchItem(searchQuery, [
@@ -225,6 +324,14 @@ export default function Page() {
       return inBadges || inStudies || inDesc;
     });
   }, [selectedSkillFilter]);
+
+  const scrollToSection = useCallback(
+    (id: string) => {
+      scrollTo(`#${id}`);
+      setIsMobileMenuOpen(false);
+    },
+    [scrollTo]
+  );
 
   const nextProject = useCallback(() => {
     if (filteredProjects.length <= 1) return;
@@ -277,18 +384,25 @@ export default function Page() {
     setIsResumeModalOpen(true);
   };
 
-  // --- KEYBOARD SHORTCUTS (Ctrl+K, 3D Navigation) ---
+  // Single unified Ctrl/Cmd+K shortcut + Left/Right project navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ctrl+K or Cmd+K for Command Palette
-      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setIsCommandPaletteOpen((prev) => !prev);
         return;
       }
 
-      // 3D Carousel arrow navigation
-      if (projectViewMode === "3d" && !isCommandPaletteOpen && !isResumeModalOpen) {
+      const activeTag = document.activeElement?.tagName;
+      const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA";
+
+      if (
+        projectViewMode === "index" &&
+        activeSection === "projects" &&
+        !isCommandPaletteOpen &&
+        !isResumeModalOpen &&
+        !isTyping
+      ) {
         if (e.key === "ArrowLeft") {
           prevProject();
         } else if (e.key === "ArrowRight") {
@@ -298,36 +412,21 @@ export default function Page() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [nextProject, prevProject, projectViewMode, isCommandPaletteOpen, isResumeModalOpen]);
+  }, [
+    nextProject,
+    prevProject,
+    projectViewMode,
+    activeSection,
+    isCommandPaletteOpen,
+    isResumeModalOpen,
+  ]);
 
-  const spotlightRef = useRef<HTMLDivElement>(null);
-
-  // --- MOUSE SPOTLIGHT (Direct Targeted CSS Update - 0 Document Invalidation) ---
-  useEffect(() => {
-    let rafId: number;
-    const handleMouseMove = (event: MouseEvent) => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => {
-        if (spotlightRef.current) {
-          spotlightRef.current.style.setProperty("--mouse-x", `${event.clientX}px`);
-          spotlightRef.current.style.setProperty("--mouse-y", `${event.clientY}px`);
-        }
-      });
-    };
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener("mousemove", handleMouseMove);
-    };
-  }, []);
-
-  // --- SCROLL HANDLER (Passive + RAF Throttled) ---
   useEffect(() => {
     let ticking = false;
     const handleScroll = () => {
       if (!ticking) {
-        window.requestAnimationFrame(() => {
-          setScrolled(window.scrollY > 40);
+        requestAnimationFrame(() => {
+          setScrolled(window.scrollY > 32);
           ticking = false;
         });
         ticking = true;
@@ -337,83 +436,171 @@ export default function Page() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // --- ACTIVE SECTION OBSERVER ---
+  // Deterministic scroll-position section spy (immune to fast scrolling / Lenis jumps)
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
-        });
-      },
-      { threshold: 0.2, rootMargin: "-20% 0px -35% 0px" }
-    );
-    document.querySelectorAll("section[id]").forEach((section) => {
-      observer.observe(section);
-    });
-    return () => observer.disconnect();
+    let rafId = 0;
+
+    const computeActiveSection = () => {
+      rafId = 0;
+      const sections = Array.from(
+        document.querySelectorAll<HTMLElement>("section[id]")
+      );
+      if (sections.length === 0) return;
+
+      const focusY = window.innerHeight * 0.42;
+      let chosen = sections[0].id;
+      let bestDist = Infinity;
+
+      for (const sec of sections) {
+        const rect = sec.getBoundingClientRect();
+        if (rect.top <= focusY && rect.bottom >= focusY) {
+          chosen = sec.id;
+          bestDist = 0;
+          break;
+        }
+        const center = rect.top + rect.height * 0.5;
+        const dist = Math.abs(center - focusY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          chosen = sec.id;
+        }
+      }
+
+      setActiveSection((prev) => (prev === chosen ? prev : chosen));
+    };
+
+    const onScrollOrResize = () => {
+      if (!rafId) {
+        rafId = requestAnimationFrame(computeActiveSection);
+      }
+    };
+
+    computeActiveSection();
+    window.addEventListener("scroll", onScrollOrResize, { passive: true });
+    window.addEventListener("resize", onScrollOrResize, { passive: true });
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", onScrollOrResize);
+      window.removeEventListener("resize", onScrollOrResize);
+    };
   }, []);
 
-  const navItems = ["About", "Experience", "Projects", "Education", "Skills", "Contact"];
+  // Drag-to-spin handlers shared by Hero, About, and Experience 3D viewports
+  const onStagePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      dragSpinRef.current.dragging = true;
+      lastDragPtrRef.current = { x: e.clientX, y: e.clientY };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    []
+  );
 
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: "smooth" });
-      setIsMobileMenuOpen(false);
-    }
-  };
+  const onStagePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!dragSpinRef.current.dragging) return;
+      const dx = e.clientX - lastDragPtrRef.current.x;
+      const dy = e.clientY - lastDragPtrRef.current.y;
+      dragSpinRef.current.rotY += dx * 0.008;
+      dragSpinRef.current.rotX += dy * 0.008;
+      dragSpinRef.current.velY = dx * 0.003;
+      dragSpinRef.current.velX = dy * 0.003;
+      lastDragPtrRef.current = { x: e.clientX, y: e.clientY };
+    },
+    []
+  );
+
+  const onStagePointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      dragSpinRef.current.dragging = false;
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore if not captured
+      }
+    },
+    []
+  );
+
+  const navItems = [
+    "About",
+    "Experience",
+    "Projects",
+    "Education",
+    "Skills",
+    "Contact",
+  ];
 
   return (
-    <div className="relative min-h-screen bg-[#050814] font-sans selection:bg-teal-400 selection:text-slate-950 text-slate-400 overflow-x-hidden">
-      {/* AMBIENT ACCENTS */}
-      <div className="fixed top-0 left-1/4 w-96 h-96 bg-teal-500/[0.03] rounded-full blur-[140px] pointer-events-none -z-10 transform-gpu" style={{ transform: "translateZ(0)" }} />
-      <div className="fixed bottom-0 right-1/4 w-96 h-96 bg-indigo-500/[0.02] rounded-full blur-[140px] pointer-events-none -z-10 transform-gpu" style={{ transform: "translateZ(0)" }} />
+    <div className="relative min-h-screen bg-[#050608] font-sans selection:bg-teal-400 selection:text-[#050608] text-[#f4f5f7] overflow-x-hidden">
+      <ScrollProgressBar />
 
-      <div ref={spotlightRef} className="spotlight-bg pointer-events-none fixed inset-0 z-30 transition-opacity duration-300 lg:absolute" />
-      <MatrixBackground />
+      {/* LIVE 3D MILESTONE REBUILDING ENGINE + CRISP STEPPED BINARY RAIN */}
+      <InteractiveLabCanvas
+        enabled={fxEnabled}
+        activeSection={activeSection}
+        targetShape={targetShape}
+        stageSide={stageSide}
+        stageAnchors={stageAnchors}
+        dragSpinRef={dragSpinRef}
+      />
 
-      {/* STICKY HEADER */}
+      {/* MINIMAL 3D MODE TOGGLE */}
+      <LabHud
+        fxEnabled={fxEnabled}
+        onToggleFx={() => setFxEnabled((prev) => !prev)}
+      />
+
+      {/* MINIMAL EDITORIAL STICKY HEADER (Single Unified Cmd+K Command Palette) */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-200 ${
           scrolled
-            ? "bg-[#050814]/85 backdrop-blur-2xl shadow-2xl border-b border-white/[0.06] py-3.5"
-            : "bg-transparent py-6"
+            ? "bg-[#050608]/90 backdrop-blur-md border-b border-white/[0.08] py-3"
+            : "bg-transparent py-5"
         }`}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 md:px-10">
           <a
-            href="#"
+            href="#hero"
             onClick={(e) => {
               e.preventDefault();
               scrollToSection("hero");
             }}
-            className="text-xl font-bold text-slate-100 tracking-tight hover:text-teal-400 transition-colors font-mono flex items-center gap-1 group"
+            className="font-display text-base font-bold text-[#f4f5f7] tracking-tight hover:text-teal-300 transition-colors flex items-center gap-1.5"
           >
-            <span className="text-teal-400 group-hover:-translate-x-0.5 transition-transform">&lt;</span>
-            <span className="bg-gradient-to-r from-slate-100 to-teal-200 bg-clip-text text-transparent font-bold">
-              {resumeData.initials}
-            </span>
-            <span className="text-teal-400 group-hover:translate-x-0.5 transition-transform">/&gt;</span>
+            <span className="font-mono text-teal-400 text-xs">&lt;</span>
+            <span>{resumeData.initials}</span>
+            <span className="font-mono text-teal-400 text-xs">/&gt;</span>
           </a>
 
-          {/* Nav Items */}
           <nav className="hidden md:block">
-            <ul className="flex items-center gap-1.5 p-1.5 rounded-full bg-slate-900/80 border border-white/10 backdrop-blur-md">
+            <ul className="flex items-center gap-1">
               {navItems.map((item) => {
-                const isActive = activeSection === item.toLowerCase();
+                const id = item.toLowerCase();
+                const isActive = activeSection === id;
                 return (
                   <li key={item}>
                     <button
-                      onClick={() => scrollToSection(item.toLowerCase())}
-                      className={`relative transition-all px-4 py-1.5 rounded-full text-xs font-mono tracking-wide cursor-pointer ${
+                      type="button"
+                      onClick={() => scrollToSection(id)}
+                      className={`relative px-3.5 py-1.5 text-xs font-mono transition-colors cursor-pointer ${
                         isActive
-                          ? "text-slate-950 font-bold bg-teal-400 shadow-md"
-                          : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.05]"
+                          ? "text-[#f4f5f7]"
+                          : "text-[#8b92a1] hover:text-white"
                       }`}
                     >
-                      {item}
+                      <span>{item}</span>
+                      {isActive && (
+                        <motion.span
+                          layoutId="editorial-nav-underline"
+                          transition={{
+                            type: "spring",
+                            stiffness: 380,
+                            damping: 32,
+                          }}
+                          className="absolute left-3.5 right-3.5 bottom-0 h-[1.5px] bg-teal-400"
+                        />
+                      )}
                     </button>
                   </li>
                 );
@@ -421,430 +608,452 @@ export default function Page() {
             </ul>
           </nav>
 
-          {/* Quick Actions in Header */}
-          <div className="flex items-center gap-2.5">
-            {/* Quick Command Palette Button */}
+          <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/90 border border-white/10 hover:border-teal-400/40 text-xs font-mono text-slate-300 hover:text-teal-300 transition-all cursor-pointer shadow-sm"
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 bg-[#080a0f] border border-white/[0.1] hover:border-teal-400/50 text-xs font-mono text-[#d6dce6] hover:text-white transition-colors cursor-pointer"
               title="Open Command Palette (Ctrl+K or Cmd+K)"
             >
-              <Search size={13} className="text-teal-400" />
-              <span className="text-slate-400">Search</span>
-              <kbd className="px-1.5 py-0.2 rounded bg-slate-800 border border-white/10 text-[10px] text-slate-400">
-                ⌘K
-              </kbd>
+              <Search size={12} className="text-teal-400" />
+              <span>Search</span>
+              <kbd className="text-[10px] text-[#8b92a1]">⌘K</kbd>
             </button>
 
-            {/* Official Resume Button */}
             <button
+              type="button"
               onClick={() => handleOpenResumeModal("header_nav")}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-teal-400/10 border border-teal-400/30 hover:border-teal-400 hover:bg-teal-400 hover:text-slate-950 text-teal-300 text-xs font-mono font-semibold transition-all duration-200 cursor-pointer shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#f4f5f7] text-[#050608] hover:bg-teal-300 text-xs font-mono font-semibold transition-colors cursor-pointer"
               title="Preview & Download Official Resume PDF"
             >
               <FileText size={13} />
               <span>Resume</span>
             </button>
 
-            {/* Mobile Menu Toggle */}
             <button
-              className="md:hidden text-slate-200 p-2.5 rounded-2xl bg-slate-900/90 border border-white/10 cursor-pointer"
+              type="button"
+              className="md:hidden text-[#f4f5f7] p-2 bg-[#080a0f] border border-white/[0.1] cursor-pointer"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-label="Toggle Navigation Menu"
             >
-              {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+              {isMobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Menu Drawer */}
-        {isMobileMenuOpen && (
-          <div className="absolute top-full left-0 w-full bg-[#050814]/95 backdrop-blur-2xl border-b border-white/10 p-6 md:hidden shadow-2xl">
-            <ul className="flex flex-col gap-3 text-center mb-4">
-              {navItems.map((item) => (
-                <li key={item}>
+        {/* Mobile Drawer */}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.18 }}
+              className="absolute top-full left-0 w-full bg-[#080a0f] border-b border-white/[0.1] p-5 md:hidden shadow-2xl"
+            >
+              <ul className="grid grid-cols-2 gap-2 mb-4">
+                {navItems.map((item) => {
+                  const id = item.toLowerCase();
+                  return (
+                    <li key={item}>
+                      <button
+                        type="button"
+                        onClick={() => scrollToSection(id)}
+                        className={`w-full py-2.5 text-xs font-mono transition-colors border ${
+                          activeSection === id
+                            ? "text-[#050608] bg-[#f4f5f7] border-[#f4f5f7] font-semibold"
+                            : "text-[#d6dce6] bg-[#050608] border-white/[0.09]"
+                        }`}
+                      >
+                        {item}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="pt-3 border-t border-white/[0.09] flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsResumeModalOpen(true);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 bg-[#f4f5f7] text-[#050608] font-mono font-semibold text-xs"
+                >
+                  <FileText size={14} />
+                  <span>View Resume PDF</span>
+                </button>
+                <div className="grid grid-cols-2 gap-2">
                   <button
-                    onClick={() => scrollToSection(item.toLowerCase())}
-                    className={`w-full py-3 rounded-xl text-sm font-mono transition-colors ${
-                      activeSection === item.toLowerCase()
-                        ? "text-slate-950 bg-teal-400 font-bold"
-                        : "text-slate-400 hover:text-slate-200"
-                    }`}
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      setIsCommandPaletteOpen(true);
+                    }}
+                    className="flex items-center justify-center gap-1.5 py-2.5 bg-[#050608] border border-white/[0.1] text-[#d6dce6] font-mono text-xs"
                   >
-                    {item}
+                    <Search size={13} className="text-teal-400" />
+                    <span>Search</span>
                   </button>
-                </li>
-              ))}
-            </ul>
-
-            <div className="pt-4 border-t border-white/10 flex flex-col gap-2">
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsResumeModalOpen(true);
-                }}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-teal-400 text-slate-950 font-mono font-bold text-sm"
-              >
-                <FileText size={16} />
-                <span>View Resume PDF</span>
-              </button>
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsCommandPaletteOpen(true);
-                }}
-                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-slate-900 border border-white/10 text-slate-300 font-mono text-sm"
-              >
-                <Search size={16} className="text-teal-400" />
-                <span>Search &amp; Commands</span>
-              </button>
-            </div>
-          </div>
-        )}
+                  <button
+                    type="button"
+                    onClick={() => setFxEnabled((p) => !p)}
+                    className="flex items-center justify-center gap-1.5 py-2.5 bg-[#050608] border border-white/[0.1] text-teal-300 font-mono text-xs"
+                  >
+                    <Sparkles size={13} />
+                    <span>3D: {fxEnabled ? "ON" : "LITE"}</span>
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-5xl px-6 md:px-12 lg:px-0">
-        {/* HERO SECTION */}
-        <section id="hero" className="min-h-screen flex flex-col justify-center items-start pt-28 pb-20 relative">
-          {/* Ambient Contrast Shield - Ensures text is 100% visible and crisp against matrix background */}
-          <div className="absolute -left-12 sm:-left-24 top-1/4 bottom-1/4 w-full max-w-3xl -z-10 bg-[#050814]/85 blur-[120px] rounded-full pointer-events-none" />
-
-          {/* Status Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-500/10 border border-teal-500/25 text-teal-300 text-xs font-mono mb-8 backdrop-blur-md shadow-lg">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-400"></span>
-            </span>
-            <span>MS in Computer Science @ UIC • 4.0 GPA</span>
-          </div>
-
-          <p className="text-teal-400 font-mono text-sm md:text-base mb-3 tracking-wider font-semibold drop-shadow-[0_2px_8px_rgba(5,8,20,0.9)]">
-            Hi, my name is
-          </p>
-          <h1 className="text-5xl sm:text-7xl lg:text-8xl font-black tracking-tight text-white mb-4 leading-none drop-shadow-[0_4px_24px_rgba(5,8,20,0.95)]">
-            <span className="bg-gradient-to-r from-white via-slate-100 to-teal-300 bg-clip-text text-transparent">
-              {resumeData.name}
-            </span>
-          </h1>
-          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-slate-100 mb-6 tracking-tight leading-tight drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">
-            Software, Data &amp; AI Engineer.
-          </h2>
-          <p className="text-base sm:text-lg text-slate-200 mb-10 max-w-2xl leading-relaxed drop-shadow-[0_2px_10px_rgba(5,8,20,0.95)] font-normal">
-            MS in Computer Science graduate from UIC (4.0 GPA) with 2+ years of enterprise data engineering experience at LTIMindtree. Currently building real-time multimodal AI memory and evaluation pipelines at BalanX Bio alongside distributed scraping, scheduling, and backend systems at Shop SCOUT.
-          </p>
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap gap-3.5 mb-14">
-            <button
-              onClick={() => scrollToSection("projects")}
-              className="px-7 py-4 rounded-full bg-teal-400 text-slate-950 font-mono font-bold text-sm hover:bg-teal-300 hover:shadow-[0_0_30px_rgba(45,212,191,0.4)] hover:scale-105 transition-all duration-300 cursor-pointer flex items-center gap-2"
+      <main className="relative z-10 mx-auto max-w-6xl px-6 md:px-10">
+        {/* ==============================================================
+            HERO: OPEN MONOCHROME EDITORIAL + DRAG-TO-SPIN 3D HYPER LATTICE
+        ============================================================== */}
+        <section
+          id="hero"
+          className="min-h-screen flex items-center pt-28 pb-16 relative"
+        >
+          <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-7 flex flex-col items-start"
             >
-              <span>Explore Projects</span>
-              <ArrowRight size={16} />
-            </button>
-            <button
-              onClick={() => handleOpenResumeModal("hero_cta")}
-              className="px-6 py-4 rounded-full bg-teal-400/10 border border-teal-400/40 text-teal-300 font-mono font-semibold text-sm hover:bg-teal-400 hover:text-slate-950 transition-all duration-300 cursor-pointer flex items-center gap-2 shadow-md"
-            >
-              <FileText size={16} />
-              <span>View Resume</span>
-            </button>
-            <button
-              onClick={() => scrollToSection("contact")}
-              className="px-6 py-4 rounded-full bg-slate-900/90 border border-white/15 text-slate-200 font-mono text-sm hover:border-teal-400 hover:text-teal-300 transition-all duration-300 cursor-pointer shadow-md"
-            >
-              Get In Touch
-            </button>
-            <button
-              onClick={copyEmailToClipboard}
-              className="px-5 py-4 rounded-full bg-slate-900/90 border border-white/15 text-slate-300 font-mono text-sm hover:text-teal-300 hover:border-teal-400 transition-all duration-300 cursor-pointer flex items-center gap-2 shadow-md"
-              title="Copy menonabhineet@gmail.com"
-            >
-              {copiedEmail ? <Check size={16} className="text-teal-400" /> : <Copy size={16} />}
-              <span>{copiedEmail ? "Email Copied!" : "Copy Email"}</span>
-            </button>
-          </div>
+              <div className="inline-flex items-center gap-2.5 pb-3 mb-7 border-b border-white/[0.12] text-xs font-mono text-[#8b92a1]">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-400" />
+                </span>
+                <span className="text-[#f4f5f7]">
+                  MS in Computer Science @ UIC
+                </span>
+                <span className="text-white/25">/</span>
+                <span className="text-teal-300">4.0 GPA</span>
+                <span className="hidden sm:inline text-white/25">/</span>
+                <span className="hidden sm:inline-flex items-center gap-1">
+                  <MapPin size={11} className="text-teal-400" />
+                  Austin, TX
+                </span>
+              </div>
 
-          {/* Core Technical Disciplines Bar */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-6 border-t border-white/[0.08] w-full">
-            <span className="text-xs font-mono text-slate-500 mr-2">Core Focus:</span>
-            {[
-              { name: "AI Memory & RAG Systems", icon: Cpu },
-              { name: "Distributed Backend & AWS", icon: Server },
-              { name: "Data Pipelines & SQL", icon: Database },
-              { name: "Next.js & TypeScript", icon: Code2 },
-            ].map((item) => (
-              <span
-                key={item.name}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-slate-900/90 border border-white/10 text-slate-300 text-xs font-mono hover:border-teal-400/50 hover:text-teal-200 transition-all shadow-sm"
-              >
-                <item.icon size={13} className="text-teal-400" />
-                {item.name}
-              </span>
-            ))}
+              <p className="font-mono text-xs text-teal-400 tracking-[0.22em] uppercase mb-3">
+                Hi, my name is
+              </p>
+
+              <h1 className="font-display text-5xl sm:text-6xl lg:text-[5rem] font-bold tracking-[-0.04em] text-[#f4f5f7] mb-3 leading-[0.96]">
+                Abhineet Menon
+              </h1>
+
+              <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.1rem] font-medium text-[#8b92a1] mb-7 tracking-[-0.025em]">
+                <DecodeText
+                  text="Software, Data & AI Engineer."
+                  durationMs={420}
+                  triggerOnHover
+                />
+              </h2>
+
+              <p className="text-[15.5px] sm:text-base text-[#d6dce6] mb-9 max-w-[58ch] leading-[1.78]">
+                MS in Computer Science graduate from UIC (4.0 GPA) with 2+ years
+                of enterprise data engineering experience at LTIMindtree.
+                Currently building real-time multimodal AI memory and evaluation
+                pipelines at BalanX Bio alongside distributed scraping,
+                scheduling, and backend systems at Shop SCOUT.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 mb-12">
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("projects")}
+                  className="px-6 py-3 bg-[#f4f5f7] text-[#050608] font-semibold text-sm hover:bg-teal-300 transition-colors cursor-pointer inline-flex items-center gap-2"
+                >
+                  <span>Explore Projects</span>
+                  <ArrowRight size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenResumeModal("hero_cta")}
+                  className="px-5 py-3 bg-[#080a0f] border border-white/[0.15] text-[#f4f5f7] font-medium text-sm hover:border-teal-400/60 hover:text-teal-300 transition-colors cursor-pointer inline-flex items-center gap-2"
+                >
+                  <FileText size={15} className="text-teal-400" />
+                  <span>View Resume</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => scrollToSection("contact")}
+                  className="px-5 py-3 border border-white/[0.1] text-[#d6dce6] font-medium text-sm hover:border-white/30 hover:text-white transition-colors cursor-pointer"
+                >
+                  Get In Touch
+                </button>
+                <button
+                  type="button"
+                  onClick={copyEmailToClipboard}
+                  className="px-4 py-3 text-[#8b92a1] font-mono text-xs hover:text-teal-300 transition-colors cursor-pointer inline-flex items-center gap-2"
+                  title="Copy menonabhineet@gmail.com"
+                >
+                  {copiedEmail ? (
+                    <Check size={14} className="text-teal-400" />
+                  ) : (
+                    <Copy size={14} />
+                  )}
+                  <span>{copiedEmail ? "Email Copied!" : "Copy Email"}</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 border-t border-white/[0.09] w-full font-mono text-[11px] text-[#8b92a1]">
+                <span className="text-teal-400 uppercase tracking-[0.14em]">
+                  Core Focus
+                </span>
+                {[
+                  "AI Memory & RAG Systems",
+                  "Distributed Backend & AWS",
+                  "Data Pipelines & SQL",
+                  "Next.js & TypeScript",
+                ].map((item, i) => (
+                  <span key={item} className="inline-flex items-center gap-4">
+                    <span className="text-[#d6dce6]">{item}</span>
+                    {i < 3 && <span className="text-white/20">/</span>}
+                  </span>
+                ))}
+              </div>
+            </motion.div>
+
+            {/* Right Interactive Drag-to-Spin 3D Hyper Lattice Viewport */}
+            <div
+              onPointerDown={onStagePointerDown}
+              onPointerMove={onStagePointerMove}
+              onPointerUp={onStagePointerUp}
+              onPointerCancel={onStagePointerUp}
+              className="hidden lg:flex lg:col-span-5 flex-col justify-between h-[480px] py-2 select-none cursor-grab active:cursor-grabbing"
+              title="Drag to spin 3D Hyper Lattice"
+            >
+              <div className="flex items-center justify-end font-mono text-[10px] uppercase tracking-[0.2em] text-[#8b92a1]">
+                <span className="text-teal-400 mr-2">00</span>
+                <span>HYPER LATTICE / 2,197 NODES</span>
+              </div>
+              <div ref={heroStageRef} className="flex-1 w-full my-3" />
+              <div className="flex items-center justify-end">
+                <span className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#080a0f]/80 border border-white/[0.1] font-mono text-[10px] text-[#d6dce6] uppercase tracking-[0.14em]">
+                  <Move size={11} className="text-teal-400" />
+                  <span>Drag to spin | Click to pulse</span>
+                </span>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* 01. ABOUT */}
-        <section id="about" className="py-20 sm:py-32">
-          <h2 className="text-3xl font-bold text-slate-100 mb-10 flex items-center gap-4 drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">
-            About Me
-            <span className="h-px flex-1 bg-white/10 max-w-xs"></span>
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-center">
-            {/* Bio & Metrics */}
-            <div className="md:col-span-7 space-y-6 text-slate-300 text-base leading-relaxed">
-              <p>{resumeData.about}</p>
-              <p className="text-slate-400">
-                Core technologies and frameworks I engineer with daily:
-              </p>
-              <ul className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 font-mono text-xs">
-                {[
-                  "Python & asyncio",
-                  "C# / .NET & T-SQL",
-                  "AWS (S3, SQS, Lambda)",
-                  "LLMs, RAG & Claude",
-                  "Snowflake & DynamoDB",
-                  "Next.js & TypeScript",
-                ].map((skill) => (
-                  <li
-                    key={skill}
-                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-slate-900/90 border border-white/[0.08] text-slate-200 shadow-sm"
-                  >
-                    <span className="text-teal-400 font-bold">▹</span> {skill}
-                  </li>
-                ))}
-              </ul>
+        {/* ==============================================================
+            01. ABOUT: OPEN EDITORIAL BIO + LIVE 3D DOUBLE HELIX RIGHT STAGE
+        ============================================================== */}
+        <section id="about" className="py-20 sm:py-28">
+          <SectionHeader
+            index="01"
+            label="PROFILE"
+            titlePrefix="About"
+            titleAccent="Me"
+          />
 
-              {/* Fast Fact Metrics */}
-              <div className="grid grid-cols-3 gap-3 pt-4">
-                <div className="rounded-2xl p-4 bg-slate-900/90 border border-white/[0.08] text-center shadow-lg">
-                  <p className="text-teal-400 font-bold text-lg font-mono">4.0 / 4.0</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">MS CS GPA @ UIC</p>
-                </div>
-                <div className="rounded-2xl p-4 bg-slate-900/90 border border-white/[0.08] text-center shadow-lg">
-                  <p className="text-teal-400 font-bold text-lg font-mono">2+ Years</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Industry Exp</p>
-                </div>
-                <div className="rounded-2xl p-4 bg-slate-900/90 border border-white/[0.08] text-center shadow-lg">
-                  <p className="text-teal-400 font-bold text-lg font-mono">{resumeData.projects.length}</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Featured Projects</p>
-                </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
+            <div className="lg:col-span-7 bg-[#050608]/85 flex flex-col justify-between space-y-8">
+              <p className="text-base sm:text-[17px] text-[#e2e7f0] leading-[1.82]">
+                {resumeData.about}
+              </p>
+
+              {/* Hairline 3-Column Metrics */}
+              <div className="grid grid-cols-3 border-y border-white/[0.09] divide-x divide-white/[0.09]">
+                {[
+                  { value: "4.0 / 4.0", label: "MS CS GPA @ UIC" },
+                  { value: "2+ Years", label: "Industry Exp" },
+                  {
+                    value: `${resumeData.projects.length}`,
+                    label: "Featured Projects",
+                  },
+                ].map((stat) => (
+                  <div key={stat.label} className="py-5 px-3 sm:px-5 first:pl-0">
+                    <p className="font-display font-bold text-2xl sm:text-3xl text-[#f4f5f7] tracking-tight">
+                      {stat.value}
+                    </p>
+                    <p className="font-mono text-[11px] text-[#8b92a1] mt-1">
+                      {stat.label}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Core Technologies */}
+              <div>
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8b92a1] mb-3.5">
+                  Core technologies and frameworks I engineer with daily
+                </p>
+                <ul className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 font-mono text-xs text-[#d6dce6]">
+                  {[
+                    "Python & asyncio",
+                    "C# / .NET & T-SQL",
+                    "AWS (S3, SQS, Lambda)",
+                    "LLMs, RAG & Claude",
+                    "Snowflake & DynamoDB",
+                    "Next.js & TypeScript",
+                  ].map((skill) => (
+                    <li
+                      key={skill}
+                      className="flex items-center gap-2 pt-2 border-t border-white/[0.07]"
+                    >
+                      <span className="text-teal-400">▹</span>
+                      <span className="truncate">{skill}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
-            {/* Geometric Monogram Emblem Card (Concept 6) */}
-            <div className="flex md:col-span-5 justify-center mt-6 md:mt-0">
-              <GeometricEmblemCard />
+            {/* Right Open 3D Double-Helix Stage */}
+            <div
+              onPointerDown={onStagePointerDown}
+              onPointerMove={onStagePointerMove}
+              onPointerUp={onStagePointerUp}
+              onPointerCancel={onStagePointerUp}
+              className="hidden lg:flex lg:col-span-5 flex-col justify-between min-h-[380px] py-2 select-none cursor-grab active:cursor-grabbing"
+              title="Drag to spin 3D Double Helix"
+            >
+              <div className="flex items-center justify-between border-t border-white/[0.1] pt-3 font-mono text-[10px] uppercase tracking-[0.2em]">
+                <span className="text-teal-400">PROFILE / HELIX</span>
+                <span className="text-[#8b92a1]">Austin, TX</span>
+              </div>
+              <div ref={aboutStageRef} className="flex-1 w-full my-3" />
+              <div className="border-b border-white/[0.1] pb-3 flex items-end justify-between font-mono text-[10px] text-[#8b92a1]">
+                <span>DOUBLE-HELIX NEURAL COLUMN</span>
+                <span className="inline-flex items-center gap-1 text-teal-400">
+                  <Move size={10} />
+                  <span>Drag</span>
+                </span>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* 02. EXPERIENCE */}
-        <section id="experience" className="py-20 sm:py-32 max-w-4xl">
-          <h2 className="text-3xl font-bold text-slate-100 mb-12 flex items-center gap-4 drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">
-            Experience
-            <span className="h-px flex-1 bg-white/10 max-w-xs"></span>
-          </h2>
-          <div className="relative">
-            {resumeData.work.map((job) => {
-              const isPresent = job.end.toLowerCase() === "present";
+        {/* ==============================================================
+            02. OPEN SPLIT EXPERIENCE + LIVE 3D COMPANY SCULPTURE MORPHING
+        ============================================================== */}
+        <LabExperienceSection
+          work={resumeData.work}
+          selectedCompany={selectedCompany}
+          onSelectCompany={setSelectedCompany}
+          stageRef={experienceStageRef}
+          onStagePointerDown={onStagePointerDown}
+          onStagePointerMove={onStagePointerMove}
+          onStagePointerUp={onStagePointerUp}
+        />
+
+        {/* ==============================================================
+            03. STUDIO EDITORIAL PROJECTS INDEX + 3D TILT PREVIEW STAGE
+        ============================================================== */}
+        <LabProjectsSection
+          allProjects={resumeData.projects}
+          filteredProjects={filteredProjects}
+          categories={PROJECT_CATEGORIES}
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleCategorySelect}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          selectedSkillFilter={selectedSkillFilter}
+          onClearSkillFilter={() => setSelectedSkillFilter(null)}
+          onSkillClick={handleSkillClick}
+          matchingWorkForSkill={matchingWorkForSkill}
+          onJumpToExperience={() => {
+            setSelectedSkillFilter(null);
+            scrollToSection("experience");
+          }}
+          projectViewMode={projectViewMode}
+          onChangeViewMode={setProjectViewMode}
+          currentProjectIndex={currentProjectIndex}
+          onChangeProjectIndex={setCurrentProjectIndex}
+          onNextProject={nextProject}
+          onPrevProject={prevProject}
+        />
+
+        {/* ==============================================================
+            04. OPEN SWISS-EDITORIAL EDUCATION ROWS (ZERO CARD BOXES)
+        ============================================================== */}
+        <section id="education" className="py-20 sm:py-28">
+          <SectionHeader
+            index="04"
+            label="ACADEMICS"
+            titlePrefix="Academic"
+            titleAccent="Credentials"
+          />
+
+          <div className="divide-y divide-white/[0.09] border-y border-white/[0.09] bg-[#050608]/88">
+            {resumeData.education.map((edu, idx) => {
+              const parts = edu.description.split(" | ");
+              const gpaSegment = parts[0] || "";
+              const restSegment = parts.slice(1).join(" | ");
+              const isCourseList = restSegment.startsWith("Coursework:");
+              const courses = isCourseList
+                ? restSegment
+                    .replace("Coursework:", "")
+                    .split(",")
+                    .map((c) => c.trim())
+                    .filter(Boolean)
+                : [];
+              const gpaValue = gpaSegment.replace("GPA:", "").trim();
+
               return (
                 <div
-                  key={job.company}
-                  className="relative md:grid md:grid-cols-[145px_1fr] md:gap-8 group"
+                  key={edu.school}
+                  className="py-8 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
                 >
-                  {/* Desktop Left Date Column */}
-                  <div className="hidden md:flex flex-col items-end text-right pt-6 pr-2 font-mono select-none">
-                    <span className="text-xs font-semibold text-slate-200 tracking-wider">
-                      {job.start}
+                  {/* Left Giant Editorial GPA Numeral */}
+                  <div className="lg:col-span-3">
+                    <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-teal-400 block mb-2">
+                      DEG_0{idx + 1} / {edu.start} - {edu.end}
                     </span>
-                    <span className="text-[10px] text-slate-500 my-0.5">to</span>
-                    <span
-                      className={`text-xs font-bold inline-flex items-center gap-1.5 ${
-                        isPresent ? "text-emerald-400" : "text-slate-400"
-                      }`}
-                    >
-                      {isPresent && (
-                        <span className="relative flex h-2 w-2">
-                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    {gpaValue && (
+                      <div>
+                        <span className="font-display text-4xl sm:text-5xl font-bold text-[#f4f5f7] tracking-[-0.04em] leading-none">
+                          {gpaValue}
                         </span>
-                      )}
-                      {job.end}
-                    </span>
-                  </div>
-
-                  {/* Right Column: Timeline Spine & Card */}
-                  <div className="relative pl-6 sm:pl-8 border-l border-white/10 ml-3 md:ml-0 pb-10 md:pb-14 last:pb-2">
-                    {/* Timeline Node Dot */}
-                    <div
-                      className={`absolute -left-[5px] top-7 h-2.5 w-2.5 rounded-full ring-4 ring-[#0b1120] transition-all duration-300 ${
-                        isPresent
-                          ? "bg-emerald-400 ring-emerald-500/20 group-hover:bg-teal-300 group-hover:scale-125 shadow-[0_0_12px_rgba(52,211,153,0.4)]"
-                          : "bg-slate-700 ring-[#0b1120] group-hover:bg-teal-400 group-hover:ring-teal-400/20 group-hover:scale-125"
-                      }`}
-                    />
-
-                    {/* Content Card */}
-                    <div className="bg-slate-900/90 border border-white/[0.08] hover:border-teal-400/40 rounded-3xl p-4 sm:p-6 md:p-8 transition-all shadow-xl hover:-translate-y-1">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-base md:text-lg font-bold text-slate-100">
-                            {job.title} <span className="text-teal-400">@</span>{" "}
-                            {job.link ? (
-                              <a
-                                href={job.link}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="hover:underline hover:text-teal-300 transition-colors"
-                              >
-                                {job.company}
-                              </a>
-                            ) : (
-                              <span>{job.company}</span>
-                            )}
-                          </h3>
-                          {job.workMode && (
-                            <span className="text-[10px] font-mono text-slate-400 bg-slate-800/80 border border-white/10 px-2 py-0.5 rounded-md">
-                              {job.workMode}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Mobile Only Date Badge */}
-                        <span className="md:hidden font-mono text-[10px] sm:text-xs text-slate-400 bg-slate-800/90 px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full w-fit border border-white/10">
-                          {job.start} - {job.end}
+                        <span className="font-mono text-[11px] text-[#8b92a1] block mt-1.5 uppercase tracking-[0.14em]">
+                          Cumulative GPA
                         </span>
                       </div>
+                    )}
+                  </div>
 
-                      {/* Impact Highlights Badges (Quantified Engineering Metrics) */}
-                      {job.impactBadges && job.impactBadges.length > 0 && (
-                        <div className="flex flex-wrap gap-2 my-3.5">
-                          {job.impactBadges.map((badge: string) => (
+                  {/* Right Degree + Institution + Coursework */}
+                  <div className="lg:col-span-9">
+                    <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#f4f5f7] leading-snug">
+                      {edu.school}
+                    </h3>
+                    <p className="font-mono text-xs sm:text-sm text-teal-400 mt-1 mb-5">
+                      {edu.degree}
+                    </p>
+
+                    {isCourseList ? (
+                      <div>
+                        <p className="font-mono text-[10.5px] uppercase tracking-[0.16em] text-[#8b92a1] mb-3">
+                          Coursework
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {courses.map((course) => (
                             <span
-                              key={badge}
-                              className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-teal-300 bg-teal-950/40 border border-teal-500/25 px-2.5 py-1 rounded-lg"
+                              key={course}
+                              className="font-mono text-[11px] text-[#d6dce6] border border-white/[0.09] px-2.5 py-1"
                             >
-                              <Zap size={11} className="text-teal-400 flex-shrink-0" />
-                              <span>{badge}</span>
+                              {course}
                             </span>
                           ))}
                         </div>
-                      )}
-
-                      {/* Standard Tech Badges */}
-                      {job.badges && job.badges.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mb-4">
-                          {job.badges.map((badge) => (
-                            <span
-                              key={badge}
-                              className="text-[11px] font-mono text-slate-300 bg-slate-800/80 px-2.5 py-0.5 rounded-md border border-white/10"
-                            >
-                              {badge}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Full Descriptions Preserved */}
-                      <ul className="list-none space-y-2 sm:space-y-2.5 text-slate-300 text-xs sm:text-sm">
-                        {Array.isArray(job.description) ? (
-                          job.description.map((point, idx) => (
-                            <li key={idx} className="relative pl-5 leading-relaxed">
-                              <span className="absolute left-0 text-teal-400 font-bold">▹</span>
-                              {point}
-                            </li>
-                          ))
-                        ) : (
-                          <li>{job.description}</li>
-                        )}
-                      </ul>
-
-                      {/* Collapsible Engineering Case Studies Accordion */}
-                      {job.caseStudies && job.caseStudies.length > 0 && (
-                        <div className="mt-5 pt-4 border-t border-white/[0.08]">
-                          <button
-                            type="button"
-                            onClick={() => toggleWorkStudies(job.company)}
-                            aria-expanded={Boolean(expandedWorkStudies[job.company])}
-                            className="w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-950/70 hover:bg-slate-950 border border-white/[0.08] hover:border-teal-400/40 text-left transition-all cursor-pointer"
-                          >
-                            <span className="inline-flex items-center gap-2 text-xs font-mono text-teal-300 font-semibold">
-                              <BookOpen size={14} className="text-teal-400 flex-shrink-0" />
-                              <span>
-                                Engineering Case Studies ({job.caseStudies.length})
-                              </span>
-                            </span>
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
-                              <span>
-                                {expandedWorkStudies[job.company] ? "Hide" : "Read deep dives"}
-                              </span>
-                              <ChevronDown
-                                size={15}
-                                className={`text-teal-400 transition-transform duration-200 ${
-                                  expandedWorkStudies[job.company] ? "rotate-180" : ""
-                                }`}
-                              />
-                            </span>
-                          </button>
-
-                          {expandedWorkStudies[job.company] && (
-                            <div className="mt-3 space-y-3">
-                              {job.caseStudies.map((study) => (
-                                <div
-                                  key={study.title}
-                                  className="rounded-2xl bg-slate-950/70 border border-white/[0.07] p-4 sm:p-5 space-y-2.5"
-                                >
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <h4 className="text-sm font-semibold text-slate-100">
-                                      {study.title}
-                                    </h4>
-                                    {study.status && (
-                                      <span className="text-[10px] font-mono text-amber-300 bg-amber-500/10 border border-amber-400/30 px-2 py-0.5 rounded-md">
-                                        {study.status}
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {study.stack.map((tech) => (
-                                      <span
-                                        key={tech}
-                                        className="text-[10px] font-mono text-slate-400 bg-slate-900 border border-white/[0.07] px-2 py-0.5 rounded-md"
-                                      >
-                                        {tech}
-                                      </span>
-                                    ))}
-                                  </div>
-
-                                  <div className="space-y-1.5 text-xs text-slate-300 leading-relaxed pt-1">
-                                    <p>
-                                      <span className="font-mono text-slate-400 mr-1.5">
-                                        Problem:
-                                      </span>
-                                      {study.problem}
-                                    </p>
-                                    <p>
-                                      <span className="font-mono text-slate-400 mr-1.5">
-                                        Approach:
-                                      </span>
-                                      {study.approach}
-                                    </p>
-                                    <p>
-                                      <span className="font-mono text-teal-400 mr-1.5">
-                                        Result:
-                                      </span>
-                                      {study.result}
-                                    </p>
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
+                      </div>
+                    ) : (
+                      <p className="text-[15px] text-[#d6dce6] leading-[1.75] max-w-3xl">
+                        {restSegment || edu.description}
+                      </p>
+                    )}
                   </div>
                 </div>
               );
@@ -852,679 +1061,53 @@ export default function Page() {
           </div>
         </section>
 
-        {/* 03. PROJECTS SECTION */}
-        <section id="projects" className="py-20 sm:py-32">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-            <h2 className="text-3xl font-bold text-slate-100 flex items-center gap-4 drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">
-              Featured Projects
-              <span className="h-px flex-1 bg-white/10 max-w-xs"></span>
-            </h2>
-            
-            {/* View Mode Toggle: 3D vs Grid */}
-            <div className="flex items-center gap-2">
-              <div className="inline-flex p-1 rounded-full bg-slate-900/90 border border-white/10 shadow-md">
-                <button
-                  onClick={() => setProjectViewMode("3d")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono transition-all cursor-pointer ${
-                    projectViewMode === "3d"
-                      ? "bg-teal-400 text-slate-950 font-bold"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                  title="3D Carousel View"
-                >
-                  <Rotate3d size={13} />
-                  <span>3D Carousel</span>
-                </button>
-                <button
-                  onClick={() => setProjectViewMode("grid")}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono transition-all cursor-pointer ${
-                    projectViewMode === "grid"
-                      ? "bg-teal-400 text-slate-950 font-bold"
-                      : "text-slate-400 hover:text-slate-200"
-                  }`}
-                  title="Grid View"
-                >
-                  <LayoutGrid size={13} />
-                  <span>Grid View</span>
-                </button>
-              </div>
-            </div>
-          </div>
+        {/* ==============================================================
+            05. FLOATING 3D SKILL CONSTELLATION + HAIRLINE EVIDENCE PANEL
+        ============================================================== */}
+        <SkillConstellation3D
+          selectedSkillFilter={selectedSkillFilter}
+          onSkillClick={handleSkillClick}
+        />
 
-          {/* SEARCH & FILTER CONTROLS BAR */}
-          <div className="space-y-4 mb-10">
-            {/* Keyword Search Input */}
-            <div className="max-w-md mx-auto relative">
-              <Search
-                size={16}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setCurrentProjectIndex(0);
-                }}
-                placeholder="Search projects by tech, keyword, or metric (e.g. 'RAG', 'Snowflake', 'Accuracy')..."
-                className="w-full pl-10 pr-10 py-3 rounded-full bg-slate-900/90 border border-white/10 text-slate-200 placeholder-slate-500 text-xs font-mono focus:outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400 transition-all shadow-inner"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery("")}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-200 transition-colors"
-                  title="Clear search"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            {/* Active Skill Filter Pill (if activated) */}
-            {selectedSkillFilter && (
-              <div className="flex justify-center items-center gap-2">
-                <span className="text-xs font-mono text-slate-400">Filtering by skill:</span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-400 text-slate-950 font-mono text-xs font-bold shadow-md">
-                  <span>{selectedSkillFilter}</span>
-                  <button
-                    onClick={() => setSelectedSkillFilter(null)}
-                    className="hover:bg-slate-950/20 rounded-full p-0.5 cursor-pointer"
-                    title="Remove skill filter"
-                  >
-                    <X size={12} />
-                  </button>
-                </span>
-              </div>
-            )}
-
-            {/* Category Filter Tabs */}
-            <div className="flex justify-center">
-              <div className="inline-flex items-center gap-1 p-1.5 rounded-full bg-slate-900/95 border border-white/10 shadow-2xl overflow-x-auto max-w-full">
-                {categories.map((cat) => {
-                  const isSelected = selectedCategory === cat.id;
-                  const count =
-                    cat.id === "all"
-                      ? resumeData.projects.length
-                      : resumeData.projects.filter(
-                          (p) =>
-                            Array.isArray(p.categories) &&
-                            p.categories.includes(cat.id)
-                        ).length;
-
-                  return (
-                    <button
-                      key={cat.id}
-                      onClick={() => handleCategorySelect(cat.id)}
-                      className={`flex items-center gap-2 px-4 py-2 rounded-full text-xs font-mono transition-all duration-200 whitespace-nowrap cursor-pointer ${
-                        isSelected
-                          ? "bg-teal-400 text-slate-950 font-bold shadow-[0_0_20px_rgba(45,212,191,0.4)]"
-                          : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]"
-                      }`}
-                    >
-                      <span>{cat.label}</span>
-                      <span
-                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                          isSelected
-                            ? "bg-slate-950/30 text-slate-950"
-                            : "bg-slate-800 text-slate-400"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Result Counter */}
-            <div className="text-center">
-              <span className="text-[11px] font-mono text-slate-500">
-                Showing {filteredProjects.length} of {resumeData.projects.length} projects
-              </span>
-            </div>
-          </div>
-
-          {/* EMPTY STATE */}
-          {filteredProjects.length === 0 ? (
-            <div className="bg-slate-900/60 border border-white/10 rounded-3xl p-10 text-center max-w-lg mx-auto">
-              <FolderGit2 size={36} className="mx-auto text-slate-500 mb-3" />
-              <h3 className="text-base font-bold text-slate-200 font-mono">
-                {selectedSkillFilter && matchingWorkForSkill.length > 0
-                  ? `${selectedSkillFilter} is showcased in Work Experience`
-                  : "No matching projects found"}
-              </h3>
-              <p className="text-xs text-slate-400 mt-1.5 mb-5 leading-relaxed">
-                {selectedSkillFilter && matchingWorkForSkill.length > 0
-                  ? `Used in production and internship work at ${matchingWorkForSkill
-                      .map((w) => w.company)
-                      .join(", ")}.`
-                  : "Try searching for a different keyword or clearing active filters."}
-              </p>
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
-                {selectedSkillFilter && matchingWorkForSkill.length > 0 && (
-                  <button
-                    onClick={() => {
-                      setSelectedSkillFilter(null);
-                      scrollToSection("experience");
-                    }}
-                    className="px-4 py-2 rounded-full bg-teal-400 text-slate-950 text-xs font-mono font-bold hover:bg-teal-300 transition-all cursor-pointer"
-                  >
-                    View in Experience
-                  </button>
-                )}
-                <button
-                  onClick={() => {
-                    setSearchQuery("");
-                    setSelectedCategory("all");
-                    setSelectedSkillFilter(null);
-                  }}
-                  className="px-4 py-2 rounded-full bg-slate-800 border border-white/10 text-slate-200 text-xs font-mono font-semibold hover:border-teal-400 hover:text-teal-300 transition-all cursor-pointer"
-                >
-                  Reset All Filters
-                </button>
-              </div>
-            </div>
-          ) : projectViewMode === "3d" ? (
-            /* VIEW MODE 1: 3D PERSPECTIVE CAROUSEL */
-            <div className="relative w-full max-w-4xl mx-auto h-[560px] md:h-[670px] flex items-center justify-center">
-              {filteredProjects.length > 1 && (
-                <>
-                  {/* Left Button */}
-                  <button
-                    onClick={prevProject}
-                    aria-label="Previous project"
-                    className="absolute -left-4 md:-left-20 z-40 p-3.5 rounded-full bg-slate-900/90 text-teal-400 hover:bg-teal-400 hover:text-slate-950 hover:scale-110 transition-all border border-white/10 shadow-2xl cursor-pointer"
-                  >
-                    <ChevronLeft size={28} />
-                  </button>
-
-                  {/* Right Button */}
-                  <button
-                    onClick={nextProject}
-                    aria-label="Next project"
-                    className="absolute -right-4 md:-right-20 z-40 p-3.5 rounded-full bg-slate-900/90 text-teal-400 hover:bg-teal-400 hover:text-slate-950 hover:scale-110 transition-all border border-white/10 shadow-2xl cursor-pointer"
-                  >
-                    <ChevronRight size={28} />
-                  </button>
-                </>
-              )}
-
-              {/* CAROUSEL ITEMS */}
-              <div className="relative w-full h-full flex items-center justify-center perspective-1000">
-                {filteredProjects.map((project, index) => {
-                  let position = "hidden";
-                  let zIndex = 0;
-                  let opacity = 0;
-                  let scale = 0.8;
-                  let translateX = "0%";
-                  let rotateY = "0deg";
-
-                  if (index === currentProjectIndex) {
-                    position = "active";
-                    zIndex = 30;
-                    opacity = 1;
-                    scale = 1;
-                    translateX = "0%";
-                  } else if (
-                    filteredProjects.length > 2 &&
-                    index ===
-                      (currentProjectIndex - 1 + filteredProjects.length) %
-                        filteredProjects.length
-                  ) {
-                    position = "prev";
-                    zIndex = 10;
-                    opacity = 0.35;
-                    scale = 0.85;
-                    translateX = "-80%";
-                    rotateY = "5deg";
-                  } else if (
-                    filteredProjects.length >= 2 &&
-                    index === (currentProjectIndex + 1) % filteredProjects.length
-                  ) {
-                    position = "next";
-                    zIndex = 10;
-                    opacity = 0.35;
-                    scale = 0.85;
-                    translateX = "80%";
-                    rotateY = "-5deg";
-                  }
-
-                  if (position === "hidden") return null;
-
-                  return (
-                    <div
-                      key={project.title}
-                      className="absolute top-0 w-[300px] sm:w-[340px] md:w-[410px] h-[520px] md:h-[630px] transition-all duration-500 ease-in-out"
-                      style={{
-                        zIndex: zIndex,
-                        opacity: opacity,
-                        transform: `translateX(${translateX}) scale(${scale}) rotateY(${rotateY})`,
-                      }}
-                    >
-                      <div className="w-full h-full bg-slate-900/95 backdrop-blur-2xl border border-teal-500/25 rounded-3xl p-5 md:p-7 shadow-2xl flex flex-col relative overflow-hidden group hover:border-teal-400/60 transition-all">
-                        {/* Top Bar */}
-                        <div className="flex justify-between items-center mb-4">
-                          <div className="p-3 rounded-2xl bg-teal-400/10 text-teal-400 border border-teal-400/20 shadow-inner">
-                            <FolderGit2 size={24} />
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {project.liveUrl && (
-                              <a
-                                href={project.liveUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  trackEvent("project_live_click", {
-                                    project: project.title,
-                                    url: project.liveUrl ?? "",
-                                  })
-                                }
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-medium transition-all shadow-[0_0_15px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer"
-                                aria-label={`Launch live web application for ${project.title}`}
-                              >
-                                <span className="relative flex h-2 w-2">
-                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                                </span>
-                                <span>Live App</span>
-                                <ArrowUpRight size={14} />
-                              </a>
-                            )}
-                            {project.link.href ? (
-                              <a
-                                href={project.link.href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() =>
-                                  trackEvent("project_repo_click", {
-                                    project: project.title,
-                                    url: project.link.href,
-                                  })
-                                }
-                                className="p-2 rounded-xl text-slate-400 hover:text-teal-300 hover:bg-teal-400/10 border border-transparent hover:border-teal-400/20 transition-all cursor-pointer"
-                                aria-label={`Open ${project.title} GitHub repository`}
-                                title="View Source on GitHub"
-                              >
-                                <Github size={22} />
-                              </a>
-                            ) : (
-                              <span className="text-xs font-mono text-teal-400 bg-teal-400/10 border border-teal-400/30 px-3 py-1 rounded-full">
-                                {project.link.label || "Coursework"}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Title */}
-                        <h3 className="text-lg md:text-xl font-bold text-slate-100 mb-2 leading-tight group-hover:text-teal-300 transition-colors">
-                          {project.liveUrl ? (
-                            <a
-                              href={project.liveUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() =>
-                                trackEvent("project_live_click", {
-                                  project: project.title,
-                                  url: project.liveUrl ?? "",
-                                })
-                              }
-                              className="hover:text-teal-300 transition-colors"
-                              aria-label={`Open ${project.title} live web application`}
-                            >
-                              {project.title}
-                            </a>
-                          ) : project.link.href ? (
-                            <a
-                              href={project.link.href}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() =>
-                                trackEvent("project_repo_click", {
-                                  project: project.title,
-                                  url: project.link.href,
-                                })
-                              }
-                              className="hover:text-teal-300 transition-colors"
-                              aria-label={`Open ${project.title} GitHub repository`}
-                            >
-                              {project.title}
-                            </a>
-                          ) : (
-                            <span>{project.title}</span>
-                          )}
-                        </h3>
-
-                        {/* Quantified Impact Highlights Badges */}
-                        {project.impactBadges && project.impactBadges.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-3">
-                            {project.impactBadges.map((badge: string) => (
-                              <span
-                                key={badge}
-                                className="inline-flex items-center gap-1 text-[10px] font-mono text-teal-300 bg-teal-950/50 border border-teal-500/30 px-2 py-0.5 rounded-md"
-                              >
-                                <Zap size={10} className="text-teal-400 flex-shrink-0" />
-                                <span>{badge}</span>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Description */}
-                        <div className="flex-grow overflow-y-auto pr-2 custom-scrollbar">
-                          <p className="text-slate-300 leading-relaxed text-xs sm:text-sm">
-                            {project.description}
-                          </p>
-                        </div>
-
-                        {/* Tech Stack Badges */}
-                        <div className="mt-4 pt-4 border-t border-white/[0.08]">
-                          <ul className="flex flex-wrap gap-1.5 font-mono text-xs">
-                            {project.techStack.map((tech) => (
-                              <li key={tech}>
-                                <button
-                                  onClick={() => handleSkillClick(tech)}
-                                  className="text-teal-300 bg-teal-400/10 border border-teal-400/20 hover:border-teal-400 hover:bg-teal-400/20 px-2 py-0.5 rounded-lg text-[10px] transition-colors cursor-pointer"
-                                  title={`Filter projects by ${tech}`}
-                                >
-                                  {tech}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            /* VIEW MODE 2: RESPONSIVE GRID VIEW */
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {filteredProjects.map((project) => (
-                <div
-                  key={project.title}
-                  className="bg-slate-900/90 border border-white/[0.08] hover:border-teal-400/40 rounded-3xl p-6 md:p-8 flex flex-col justify-between shadow-xl group transition-all duration-300 hover:-translate-y-1.5"
-                >
-                  <div>
-                    {/* Header */}
-                    <div className="flex justify-between items-center mb-4">
-                      <div className="p-3 rounded-2xl bg-teal-400/10 text-teal-400 border border-teal-400/20">
-                        <FolderGit2 size={22} />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {project.liveUrl && (
-                          <a
-                            href={project.liveUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() =>
-                              trackEvent("project_live_click", {
-                                project: project.title,
-                                url: project.liveUrl ?? "",
-                              })
-                            }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 hover:border-emerald-400 text-emerald-300 text-xs font-mono font-medium transition-all shadow-[0_0_15px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.3)] cursor-pointer"
-                            aria-label={`Launch live web application for ${project.title}`}
-                          >
-                            <span className="relative flex h-2 w-2">
-                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-                            </span>
-                            <span>Live App</span>
-                            <ArrowUpRight size={14} />
-                          </a>
-                        )}
-                        {project.link.href ? (
-                          <a
-                            href={project.link.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={() =>
-                              trackEvent("project_repo_click", {
-                                project: project.title,
-                                url: project.link.href,
-                              })
-                            }
-                            className="p-2 rounded-xl text-slate-400 hover:text-teal-300 hover:bg-teal-400/10 border border-transparent hover:border-teal-400/20 transition-colors cursor-pointer"
-                            aria-label={`Open ${project.title} GitHub repository`}
-                            title="View Source on GitHub"
-                          >
-                            <Github size={20} />
-                          </a>
-                        ) : (
-                          <span className="text-xs font-mono text-teal-400 bg-teal-400/10 border border-teal-400/30 px-3 py-1 rounded-full">
-                            {project.link.label || "Coursework"}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <h3 className="text-lg md:text-xl font-bold text-slate-100 mb-2 group-hover:text-teal-300 transition-colors">
-                      {project.liveUrl ? (
-                        <a
-                          href={project.liveUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() =>
-                            trackEvent("project_live_click", {
-                              project: project.title,
-                              url: project.liveUrl ?? "",
-                            })
-                          }
-                          className="hover:underline"
-                          aria-label={`Open ${project.title} live web application`}
-                        >
-                          {project.title}
-                        </a>
-                      ) : project.link.href ? (
-                        <a
-                          href={project.link.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() =>
-                            trackEvent("project_repo_click", {
-                              project: project.title,
-                              url: project.link.href,
-                            })
-                          }
-                          className="hover:underline"
-                          aria-label={`Open ${project.title} GitHub repository`}
-                        >
-                          {project.title}
-                        </a>
-                      ) : (
-                        <span>{project.title}</span>
-                      )}
-                    </h3>
-
-                    {/* Quantified Impact Highlights Badges */}
-                    {project.impactBadges && project.impactBadges.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mb-3.5">
-                        {project.impactBadges.map((badge: string) => (
-                          <span
-                            key={badge}
-                            className="inline-flex items-center gap-1 text-[11px] font-mono text-teal-300 bg-teal-950/40 border border-teal-500/25 px-2.5 py-0.5 rounded-md"
-                          >
-                            <Zap size={10} className="text-teal-400 flex-shrink-0" />
-                            <span>{badge}</span>
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <p className="text-slate-300 text-sm leading-relaxed mb-6">
-                      {project.description}
-                    </p>
-                  </div>
-
-                  {/* Tech Stack */}
-                  <div className="pt-4 border-t border-white/[0.08]">
-                    <ul className="flex flex-wrap gap-1.5 font-mono text-xs">
-                      {project.techStack.map((tech) => (
-                        <li key={tech}>
-                          <button
-                            onClick={() => handleSkillClick(tech)}
-                            className="text-teal-300 bg-teal-400/10 border border-teal-400/20 hover:border-teal-400 hover:bg-teal-400/20 px-2 py-0.5 rounded-md text-[11px] transition-colors cursor-pointer"
-                            title={`Filter projects by ${tech}`}
-                          >
-                            {tech}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Pagination Dots in 3D Mode */}
-          {projectViewMode === "3d" && filteredProjects.length > 0 && (
-            <div className="flex flex-col items-center gap-3 mt-4">
-              <div className="flex gap-2 items-center">
-                {filteredProjects.map((_, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => setCurrentProjectIndex(idx)}
-                    aria-label={`Go to project ${idx + 1}`}
-                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
-                      idx === currentProjectIndex
-                        ? "w-8 bg-teal-400 shadow-[0_0_12px_rgba(45,212,191,0.7)]"
-                        : "w-2 bg-slate-700 hover:bg-slate-500"
-                    }`}
-                  />
-                ))}
-              </div>
-              <span className="font-mono text-xs text-slate-500">
-                Project {currentProjectIndex + 1} of {filteredProjects.length}
-              </span>
-            </div>
-          )}
-        </section>
-
-        {/* 04. EDUCATION */}
-        <section id="education" className="py-20 sm:py-32 max-w-3xl">
-          <h2 className="text-3xl font-bold text-slate-100 mb-12 flex items-center gap-4 drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">
-            Education
-            <span className="h-px flex-1 bg-white/10 max-w-xs"></span>
-          </h2>
-          <div className="space-y-8">
-            {resumeData.education.map((edu) => (
-              <div
-                key={edu.school}
-                className="bg-slate-900/90 border border-white/[0.08] hover:border-teal-400/40 rounded-3xl p-6 md:p-8 border-l-4 border-l-teal-400 transition-all shadow-xl"
-              >
-                <div className="flex flex-col md:flex-row justify-between md:items-start gap-2 mb-3">
-                  <div>
-                    <h3 className="text-lg md:text-xl font-bold text-slate-100">{edu.school}</h3>
-                    <p className="text-teal-400 font-mono text-sm mt-1">{edu.degree}</p>
-                  </div>
-                  <span className="font-mono text-xs text-slate-400 bg-slate-800/90 px-3.5 py-1 rounded-full whitespace-nowrap w-fit border border-white/10">
-                    {edu.start} - {edu.end}
-                  </span>
-                </div>
-                <p className="text-sm text-slate-300 leading-relaxed">{edu.description}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 05. SKILLS & EVIDENCE CROSS-LINKING */}
-        <section id="skills" className="py-20 sm:py-32">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-12">
-            <h2 className="text-3xl font-bold text-slate-100 flex items-center gap-4 drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">
-              Skills &amp; Competencies
-              <span className="h-px flex-1 bg-white/10 max-w-xs"></span>
-            </h2>
-            <span className="text-xs font-mono text-teal-400/80">
-              Tip: Click any skill to inspect matching projects
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {[
-              {
-                title: "Languages",
-                icon: Code2,
-                skills: resumeData.skills.languages,
-              },
-              {
-                title: "Cloud, Data & Storage",
-                icon: Database,
-                skills: resumeData.skills.dataTools,
-              },
-              {
-                title: "AI, Backend & Web Frameworks",
-                icon: Server,
-                skills: resumeData.skills.frameworks,
-              },
-              {
-                title: "Systems, Testing & APIs",
-                icon: Terminal,
-                skills: resumeData.skills.devTools,
-              },
-            ].map((category) => (
-              <div
-                key={category.title}
-                className="bg-slate-900/90 border border-white/[0.08] hover:border-teal-400/40 rounded-3xl p-6 md:p-8 transition-all shadow-xl"
-              >
-                <div className="flex items-center gap-3 mb-5">
-                  <div className="p-2.5 rounded-2xl bg-teal-400/10 text-teal-400 border border-teal-400/20 shadow-inner">
-                    <category.icon size={22} />
-                  </div>
-                  <h3 className="text-slate-100 font-bold text-lg">{category.title}</h3>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {category.skills.map((skill) => {
-                    const isFilterActive = selectedSkillFilter === skill;
-                    return (
-                      <button
-                        key={skill}
-                        onClick={() => handleSkillClick(skill)}
-                        className={`px-3.5 py-1.5 text-xs font-mono rounded-xl border transition-all duration-200 cursor-pointer ${
-                          isFilterActive
-                            ? "bg-teal-400 text-slate-950 font-bold border-teal-400 shadow-[0_0_15px_rgba(45,212,191,0.5)]"
-                            : "text-teal-300 bg-slate-950/80 border-white/10 hover:border-teal-400/50 hover:text-teal-200"
-                        }`}
-                        title={`Click to view projects using ${skill}`}
-                      >
-                        <span className="text-teal-400 mr-1.5 font-bold">▹</span>
-                        {skill}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* 06. CONTACT */}
+        {/* ==============================================================
+            06. ARCHITECTURAL MONOCHROME CONTACT SECTION
+        ============================================================== */}
         <section
           id="contact"
-          className="py-20 sm:py-32 text-center max-w-2xl mx-auto mb-16"
+          className="py-24 sm:py-32 text-center max-w-3xl mx-auto"
         >
-          <div className="bg-slate-900/90 border border-white/[0.08] rounded-3xl p-8 sm:p-12 shadow-2xl">
-            <p className="text-teal-400 font-mono mb-3 text-sm tracking-wide font-semibold">What&apos;s Next?</p>
-            <h2 className="text-4xl sm:text-5xl font-extrabold text-white mb-4 drop-shadow-[0_2px_12px_rgba(5,8,20,0.95)]">Get In Touch</h2>
-            <p className="text-base text-slate-300 mb-8 leading-relaxed max-w-lg mx-auto">
-              Whether you have an opportunity in Software, Backend, Data, or AI Engineering, or want to discuss distributed systems and applied AI, my inbox is always open.
+          <div className="border-t border-white/[0.12] pt-12 bg-[#050608]/85 px-4 sm:px-8 pb-8">
+            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-teal-400 mb-4">
+              06 / Establish Connection
+            </p>
+            <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold text-[#f4f5f7] tracking-[-0.04em] mb-5">
+              <DecodeText text="Get In Touch" triggerOnHover />
+            </h2>
+            <p className="text-[15.5px] text-[#d6dce6] mb-9 leading-[1.75] max-w-xl mx-auto">
+              Whether you have an opportunity in Software, Backend, Data, or AI
+              Engineering, or want to discuss distributed systems and applied
+              AI, my inbox is always open.
             </p>
 
-            {/* Direct Contact Options */}
-            <div className="flex flex-wrap items-center justify-center gap-3 mb-10">
+            <div className="flex flex-wrap items-center justify-center gap-2.5 mb-6">
               <button
+                type="button"
                 onClick={copyEmailToClipboard}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-slate-950 hover:bg-slate-800 border border-white/10 hover:border-teal-400 text-xs font-mono text-slate-200 hover:text-teal-300 transition-all shadow-md cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-white/[0.12] hover:border-teal-400/60 text-xs font-mono text-[#d6dce6] hover:text-white transition-colors cursor-pointer"
               >
-                {copiedEmail ? <Check size={14} className="text-teal-400" /> : <Copy size={14} className="text-teal-400" />}
-                <span>{copiedEmail ? "Email Copied!" : resumeData.contact.email}</span>
+                {copiedEmail ? (
+                  <Check size={14} className="text-teal-400" />
+                ) : (
+                  <Copy size={14} className="text-teal-400" />
+                )}
+                <span>
+                  {copiedEmail ? "Email Copied!" : resumeData.contact.email}
+                </span>
               </button>
               <button
+                type="button"
                 onClick={() => handleOpenResumeModal("contact_section")}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-slate-950 hover:bg-slate-800 border border-white/10 hover:border-teal-400 text-xs font-mono text-slate-200 hover:text-teal-300 transition-all shadow-md cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-white/[0.12] hover:border-teal-400/60 text-xs font-mono text-[#d6dce6] hover:text-white transition-colors cursor-pointer"
               >
                 <FileText size={14} className="text-teal-400" />
                 <span>Resume PDF</span>
@@ -1533,8 +1116,10 @@ export default function Page() {
                 href="https://linkedin.com/in/menonabhineet"
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => trackEvent("social_click", { platform: "LinkedIn" })}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-slate-950 hover:bg-slate-800 border border-white/10 hover:border-teal-400 text-xs font-mono text-slate-200 hover:text-teal-300 transition-all shadow-md"
+                onClick={() =>
+                  trackEvent("social_click", { platform: "LinkedIn" })
+                }
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-white/[0.12] hover:border-teal-400/60 text-xs font-mono text-[#d6dce6] hover:text-white transition-colors"
               >
                 <Linkedin size={14} className="text-teal-400" />
                 <span>LinkedIn</span>
@@ -1543,8 +1128,10 @@ export default function Page() {
                 href="https://github.com/menonabhineet"
                 target="_blank"
                 rel="noreferrer"
-                onClick={() => trackEvent("social_click", { platform: "GitHub" })}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-slate-950 hover:bg-slate-800 border border-white/10 hover:border-teal-400 text-xs font-mono text-slate-200 hover:text-teal-300 transition-all shadow-md"
+                onClick={() =>
+                  trackEvent("social_click", { platform: "GitHub" })
+                }
+                className="inline-flex items-center gap-2 px-4 py-2.5 border border-white/[0.12] hover:border-teal-400/60 text-xs font-mono text-[#d6dce6] hover:text-white transition-colors"
               >
                 <Github size={14} className="text-teal-400" />
                 <span>GitHub</span>
@@ -1556,52 +1143,46 @@ export default function Page() {
         </section>
 
         {/* FOOTER */}
-        <footer className="pb-16 flex flex-col items-center justify-center gap-4 text-center text-xs text-slate-500 font-mono">
+        <footer className="pb-20 pt-8 border-t border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8b92a1] font-mono">
           <a
             href="https://github.com/menonabhineet/portfolio"
             target="_blank"
             rel="noreferrer"
-            className="hover:text-teal-400 transition-colors"
+            className="hover:text-teal-300 transition-colors"
           >
-            <p>Designed &amp; Engineered by {resumeData.name}</p>
+            Designed &amp; Engineered by {resumeData.name}
           </a>
-          
-          {/* Native View Counter Component */}
-          <div className="opacity-90 hover:opacity-100 transition-opacity flex items-center justify-center">
+          <div className="opacity-90 hover:opacity-100 transition-opacity">
             <ViewCounter />
           </div>
         </footer>
       </main>
 
-      {/* FLOATING COMMAND PALETTE LAUNCHER FOR DESKTOP */}
-      <div className="fixed bottom-6 right-6 z-40 hidden md:block">
-        <button
-          onClick={() => setIsCommandPaletteOpen(true)}
-          className="group flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-teal-500/30 hover:border-teal-400 text-slate-300 hover:text-teal-300 shadow-[0_0_25px_rgba(45,212,191,0.15)] hover:shadow-[0_0_30px_rgba(45,212,191,0.3)] backdrop-blur-xl transition-all cursor-pointer"
-          title="Open Command Palette"
-        >
-          <Search size={14} className="text-teal-400 group-hover:scale-110 transition-transform" />
-          <span className="text-xs font-mono font-medium">Commands</span>
-          <kbd className="px-1.5 py-0.5 rounded bg-slate-950 border border-white/10 text-[10px] font-mono text-teal-400">
-            Ctrl+K
-          </kbd>
-        </button>
-      </div>
-
       {/* IN-APP RESUME PDF MODAL */}
       <ResumeModal
         isOpen={isResumeModalOpen}
         onClose={() => setIsResumeModalOpen(false)}
-        resumeUrl={resumeData.resumeUrl || "./AbhineetMenon_Resume.pdf"}
+        resumeUrl={resumeData.resumeUrl || "./Abhineet_Menon_Resume.pdf"}
       />
 
-      {/* COMMAND PALETTE MODAL */}
+      {/* SINGLE UNIFIED COMMAND PALETTE (Ctrl+K / Cmd+K) */}
       <CommandPalette
         isOpen={isCommandPaletteOpen}
         onClose={() => setIsCommandPaletteOpen(false)}
-        onOpenResume={() => setIsResumeModalOpen(true)}
+        onOpenResume={() => handleOpenResumeModal("command_palette")}
         onSelectProject={handleSelectProjectFromPalette}
+        fxEnabled={fxEnabled}
+        onToggleFx={() => setFxEnabled((prev) => !prev)}
+        onScrollTo={scrollToSection}
       />
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <SmoothScrollProvider>
+      <InteractiveLabShell />
+    </SmoothScrollProvider>
   );
 }

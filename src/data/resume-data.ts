@@ -43,7 +43,7 @@ export const resumeData = {
   summary:
     "Software, Data, and AI Engineer with an MS in Computer Science from UIC (4.0 GPA) and 2+ years of enterprise data engineering experience at LTIMindtree. Currently building real-time multimodal AI memory and evaluation systems at BalanX Bio alongside distributed scraping, scheduling, and backend infrastructure at Shop SCOUT.",
   avatarUrl: "",
-  resumeUrl: "./AbhineetMenon_Resume.pdf",
+  resumeUrl: "./Abhineet_Menon_Resume.pdf",
   personalWebsiteUrl: "https://menonabhineet.github.io/portfolio",
   contact: {
     email: "menonabhineet@gmail.com",

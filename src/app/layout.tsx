@@ -1,9 +1,25 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Space_Grotesk, Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"] });
+const spaceGrotesk = Space_Grotesk({
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://menonabhineet.github.io/portfolio"),
@@ -255,7 +271,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html
+      lang="en"
+      className={`${spaceGrotesk.variable} ${plusJakarta.variable} ${jetbrainsMono.variable} dark`}
+    >
       <head>
         <script
           type="application/ld+json"
@@ -273,7 +292,7 @@ export default function RootLayout({
         <link rel="icon" type="image/svg+xml" href="/portfolio/favicon.svg" />
         <link rel="apple-touch-icon" sizes="180x180" href="/portfolio/apple-touch-icon.png" />
       </head>
-      <body className={`${inter.className} bg-[#0b1120] text-slate-100 antialiased selection:bg-teal-400 selection:text-slate-950`}>
+      <body className="font-sans bg-[#050608] text-[#f4f5f7] antialiased selection:bg-teal-400 selection:text-slate-950 overflow-x-hidden">
         {children}
         <GoogleAnalytics gaId="G-2CTHLDW5BH" />
       </body>
