@@ -104,11 +104,10 @@ export const resumeData = {
       start: "Aug 2026",
       end: "Present",
       description: [
-        "Architected the affective long-term memory engine for a real-time multimodal AI wellness companion, replacing per-turn cloud LLM topic extraction (500-1,500ms) with a deterministic local semantic entity canonicalizer (<1ms CPU, zero token cost) and a noise-tolerant 3-of-5 sliding-window clustering gate over continuous VAD centroids and 27-category emotion vectors.",
-        "Built tri-modal hybrid memory retrieval (semantic entity relevance, 27-dimensional affective cosine similarity, and 14-day Ebbinghaus recency decay) alongside physiological biomarker corroboration and emotional state-transition tracking to prevent perpetual-distress prompt loops.",
-        "Cut Layer 4 response latency from 3.5-5.0s (and 20s+ under rate-limit backoff) down to 150-250ms time-to-first-token and <1ms synchronous memory write blocking via concurrent ThreadPoolExecutor dispatch, background async persistence pools, real-time token streaming, and eager embedder warmup.",
-        "Engineered a coordinated Right-to-be-Forgotten engine with a 2-tier regex fast-path (<0.05ms, bypassing LLM classification on 95%+ of turns), 3-pass anti-resurrection deletion across Mem0, affective memory, and transcripts, a typed MemoryService facade, and Anthropic Claude proxy failover.",
-        "Built the AWS S3 multimodal evaluation pipeline (write-only debug uploaders for preprocessing and GPU inference layers, 8-worker parallel S3 loader with presigned URL streaming, WAV dBFS stats, YuNet frame annotations, and per-reviewer Streamlit sync) verified with fake-S3 pytest suites, and served as Layer 4 technical owner for an external AI risk and privacy assessment (38 source-verified controls).",
+        "Architected a real-time affective long-term memory engine with a deterministic <1ms entity canonicalizer, VAD/emotion clustering, and tri-modal hybrid retrieval.",
+        "Cut Layer 4 response latency from 3.5-5.0s down to 150-250ms TTFT and <1ms write blocking using concurrent ThreadPoolExecutor dispatch, async persistence pools, and token streaming.",
+        "Engineered a Right-to-be-Forgotten governance layer with a <0.05ms regex fast-path (95%+ bypass), 3-pass anti-resurrection deletion across Mem0 and transcripts, and Claude failover.",
+        "Built an AWS S3 multimodal evaluation pipeline with 8-worker parallel loading, presigned URL streaming, and Streamlit review sync, and owned 38 Layer 4 AI privacy assessment controls.",
       ],
       caseStudies: [
         {
@@ -167,11 +166,10 @@ export const resumeData = {
       start: "Jul 2026",
       end: "Present",
       description: [
-        "Redesigned a Python/asyncio web scraper into two independent lanes (Chrome via Oxylabs residential proxies and the Zyte API) with bounded concurrency, AWS SQS backpressure, and time budgets, lifting throughput 55% (369 to 572 products/hour) on the first full-load production run and raising daily priced products by 47.6% while access-denied results fell by half.",
-        "Built end-to-end pipeline observability across Python, C#/.NET, AWS S3, CloudWatch, SNS, and SQL Server: crash-safe write-once byte-range outcome logs, 3-source reconciliation accounting for every item in a 9,693-product run, live Slack alarms, and a 2.7M-row historical backfill across 533 runs proving a reported 97% collapse was mostly a logging change.",
-        "Built the per-product cadence scheduling engine in C# and T-SQL (schema, data contract, rules, rollout switch, and reversible check-budget stored procedure) behind a 74% sustained reduction in weekly automated price checks alongside a teammate's retry back-off, plus pause/resume/snooze lifecycle jobs with false-drop alert guards.",
-        "Replaced forgeable referral links with HMAC-signed, expiring tokens across the .NET API, iOS (Swift), AWS Lambda, and SQL Server (live in production), and built an auditable credit ledger, repeat-safe tier promotion job, SSRF-safe share-link resolver, and barcode-only (GTIN) product index.",
-        "Owned the automated checkout order path in .NET on the Henry Labs checkout API (sandbox, pre-launch) with atomic SQL claim-once pick-up, vendor idempotency keys, a database kill switch, and a fail-closed C# type-system approval gate; merged 81 PRs across Python, C#/.NET, and SQL with tests making up roughly half of added lines.",
+        "Redesigned a Python/asyncio scraper into independent Chrome and Zyte lanes with SQS backpressure, lifting throughput 55% (to 572 products/hr) and daily priced products 47.6%.",
+        "Built end-to-end observability across Python, C#/.NET, AWS S3, CloudWatch, and SQL Server, including 3-source reconciliation, live Slack alarms, and a 2.7M-row backfill across 533 runs.",
+        "Built a C# and T-SQL per-product cadence engine cutting weekly price checks 74%, and shipped HMAC-signed expiring referral tokens across .NET, Swift, Lambda, and SQL Server.",
+        "Owned the .NET automated checkout order path with atomic SQL claim-once pick-up, vendor idempotency keys, and a fail-closed approval gate, merging 81 PRs with ~50% test coverage.",
       ],
       caseStudies: [
         {

@@ -152,14 +152,7 @@ export const LabExperienceSection: React.FC<LabExperienceSectionProps> = ({
       {viewMode === "stage" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
           {/* LEFT 4 COLS: OPEN TRANSPARENT VIEWPORT FOR LIVE 3D COMPANY SCULPTURE */}
-          <div
-            onPointerDown={onStagePointerDown}
-            onPointerMove={onStagePointerMove}
-            onPointerUp={onStagePointerUp}
-            onPointerCancel={onStagePointerUp}
-            className="hidden lg:flex lg:col-span-4 flex-col justify-between min-h-[440px] py-1 select-none cursor-grab active:cursor-grabbing relative"
-            title="Drag to spin 3D company sculpture"
-          >
+          <div className="hidden lg:flex lg:col-span-4 flex-col justify-between min-h-[440px] py-1 select-none relative">
             {/* Minimal corner reticle header */}
             <div className="flex items-center justify-between border-t border-white/[0.12] pt-2.5">
               <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-teal-400">
@@ -171,8 +164,16 @@ export const LabExperienceSection: React.FC<LabExperienceSectionProps> = ({
               </span>
             </div>
 
-            {/* Dedicated inner 3D anchor area centered between top and bottom captions */}
-            <div ref={stageRef} className="flex-1 w-full my-3 min-h-[280px]" />
+            {/* Dedicated inner 3D anchor & drag-to-spin area */}
+            <div
+              ref={stageRef}
+              onPointerDown={onStagePointerDown}
+              onPointerMove={onStagePointerMove}
+              onPointerUp={onStagePointerUp}
+              onPointerCancel={onStagePointerUp}
+              title="Drag to spin 3D company sculpture"
+              className="flex-1 w-full my-3 min-h-[280px] cursor-grab active:cursor-grabbing"
+            />
 
             {/* Bottom caption framing the 3D sculpture */}
             <div className="border-b border-white/[0.12] pb-2.5 flex items-end justify-between gap-3">
