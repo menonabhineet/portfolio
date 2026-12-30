@@ -23,6 +23,12 @@ export interface DragSpinState {
   dragging: boolean;
 }
 
+export interface GyroTiltState {
+  targetX: number;
+  targetY: number;
+  active: boolean;
+}
+
 export interface StageAnchorMap {
   hero: React.RefObject<HTMLDivElement | null>;
   about: React.RefObject<HTMLDivElement | null>;
@@ -36,6 +42,7 @@ interface InteractiveLabCanvasProps {
   stageSide: "right" | "left" | "center";
   stageAnchors?: StageAnchorMap;
   dragSpinRef: React.MutableRefObject<DragSpinState>;
+  gyroRef?: React.MutableRefObject<GyroTiltState>;
   onFpsSample?: (fps: number) => void;
 }
 
@@ -262,6 +269,7 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
   stageSide,
   stageAnchors,
   dragSpinRef,
+  gyroRef,
   onFpsSample,
 }) => {
   const webglMountRef = useRef<HTMLDivElement | null>(null);
@@ -396,8 +404,8 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
     }
 
     const isCompact = viewW < 768;
-    const side = isCompact ? 9 : 13;
-    const nodeCount = side * side * side; // 2,197 crisp points on desktop!
+    const side = isCompact ? 11 : 13;
+    const nodeCount = side * side * side; // 2,197 on desktop, 1,331 on mobile
     const targets = buildMilestoneTargets(nodeCount);
 
     const currentPos = new Float32Array(targets.lattice);
@@ -433,6 +441,8 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
       uClickPos: { value: new THREE.Vector2(99, 99) },
       uClickAge: { value: 10.0 },
       uOpacity: { value: 1.0 },
+      uGyro: { value: new THREE.Vector2(0, 0) },
+      uHolo: { value: 0.0 },
     };
 
     const cloudMat = new THREE.ShaderMaterial({
@@ -447,9 +457,13 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
         uniform vec2 uMouse;
         uniform vec2 uClickPos;
         uniform float uClickAge;
+        uniform vec2 uGyro;
+        uniform float uHolo;
 
         varying float vWeight;
         varying float vBoost;
+        varying float vHoloBand;
+        varying float vDepthCue;
 
         void main() {
           vec3 pos = position;
@@ -469,17 +483,24 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
           vec4 mvPos = viewMatrix * worldPos;
           gl_Position = projectionMatrix * mvPos;
 
-          float size = aSeed.x * (22.0 + repel * 14.0 + shock * 16.0) * uPixelRatio;
+          float depthCue = clamp((worldPos.z + 2.6) / 5.2, 0.0, 1.0);
+          float mobileDepthBoost = mix(1.0, 0.78 + depthCue * 0.44, uHolo);
+          float size = aSeed.x * (22.0 + repel * 14.0 + shock * 16.0) * uPixelRatio * mobileDepthBoost;
           gl_PointSize = clamp(size / max(2.0, -mvPos.z), 2.1, 11.0);
 
           vWeight = aSeed.z;
           vBoost = clamp(repel + shock, 0.0, 1.0);
+          vHoloBand = (worldPos.x * uGyro.x + worldPos.y * uGyro.y) * 0.42 + worldPos.z * 0.22;
+          vDepthCue = depthCue;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform float uOpacity;
+        uniform float uHolo;
         varying float vWeight;
         varying float vBoost;
+        varying float vHoloBand;
+        varying float vDepthCue;
 
         void main() {
           float dist = length(gl_PointCoord - vec2(0.5));
@@ -496,7 +517,18 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
           vec3 col = mix(teal, slateWhite, vWeight * 0.62);
           col = mix(col, pureWhite, clamp(hot * 0.42 + vBoost * 0.82, 0.0, 1.0));
 
-          float alpha = core * uOpacity * (0.58 + vWeight * 0.36 + vBoost * 0.3);
+          // Mobile-only Spatial Scene depth shading & directional sheen (0.0 on desktop)
+          if (uHolo > 0.001) {
+            float lightCatch = pow(clamp(vHoloBand * 0.6 + 0.52, 0.0, 1.0), 2.1);
+            vec3 nearIce = vec3(0.88, 0.99, 0.98);
+            vec3 farTeal = vec3(0.10, 0.58, 0.56);
+            vec3 depthCol = mix(farTeal, nearIce, vDepthCue);
+            col = mix(col, depthCol, uHolo * 0.36);
+            col = mix(col, pureWhite, uHolo * lightCatch * (0.28 + hot * 0.35));
+          }
+
+          float depthAlpha = mix(1.0, 0.55 + vDepthCue * 0.55, uHolo);
+          float alpha = core * uOpacity * depthAlpha * (0.58 + vWeight * 0.36 + vBoost * 0.3);
           gl_FragColor = vec4(col, alpha);
         }
       `,
@@ -566,14 +598,22 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
       active: false,
     };
     let clickAge = 10.0;
+    const baseFov = 46;
+    const baseTanHalfFov = Math.tan((baseFov * Math.PI) / 360);
+    let baseMobileH = viewH;
     let curGroupX = viewW >= 1024 ? 3.2 : 0;
-    let curGroupY = 0;
-    let curGroupZ = 0;
-    let curScale = 0.85;
+    let curGroupY = viewW >= 1024 ? 0 : 0.35;
+    let curGroupZ = viewW >= 1024 ? 0 : -0.6;
+    let curScale = viewW >= 1024 ? 0.85 : 0.86;
     let curCageAlpha = 1;
-    let curOpacity = 1;
+    let curOpacity = viewW >= 1024 ? 1 : 0.78;
+    let smoothGyroX = 0;
+    let smoothGyroY = 0;
+    let curHolo = 0;
 
     const handleMouseMove = (e: MouseEvent) => {
+      // Ignore synthetic touch mousemove events on handhelds so scrolling stays seamless
+      if (viewW < 1024) return;
       mouse.targetPx = e.clientX;
       mouse.targetPy = e.clientY;
       mouse.targetNx = (e.clientX / viewW) * 2 - 1;
@@ -590,6 +630,7 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
     };
 
     const handleClick = (e: MouseEvent) => {
+      if (viewW < 1024) return;
       ripples.push({
         x: e.clientX,
         y: e.clientY,
@@ -603,14 +644,28 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
       clickAge = 0.0;
     };
 
+    let prevViewW = viewW;
     let resizeTimer: ReturnType<typeof setTimeout>;
     const handleResize = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
+        const widthChanged = Math.abs(window.innerWidth - prevViewW) > 10;
+        prevViewW = window.innerWidth;
         sizeRainCanvas();
-        initColumns();
+        if (widthChanged) {
+          initColumns();
+          baseMobileH = viewH;
+        }
         if (renderer) {
           const glDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+          if (viewW < 1024 && !widthChanged && baseMobileH > 0) {
+            // Compensate vertical FOV when mobile browser address bar hides/shows so 3D scale never jumps
+            camera.fov =
+              (Math.atan(baseTanHalfFov * (viewH / baseMobileH)) * 360) /
+              Math.PI;
+          } else {
+            camera.fov = baseFov;
+          }
           camera.aspect = viewW / viewH;
           camera.updateProjectionMatrix();
           renderer.setPixelRatio(glDpr);
@@ -658,6 +713,16 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
       const damp = 1 - Math.exp(-10 * dt);
       mouse.nx += (mouse.targetNx - mouse.nx) * damp;
       mouse.ny += (mouse.targetNy - mouse.ny) * damp;
+
+      // Mobile-only critically smoothed spatial tilt (always 0 on desktop >= 1024px)
+      const isDesktopNow = viewW >= 1024;
+      const gyroActiveMobile = !isDesktopNow && Boolean(gyroRef?.current?.active);
+      const gyroDamp = 1 - Math.exp(-9.5 * dt);
+      const gTargetX = gyroActiveMobile ? gyroRef!.current.targetX : 0;
+      const gTargetY = gyroActiveMobile ? gyroRef!.current.targetY : 0;
+      smoothGyroX += (gTargetX - smoothGyroX) * gyroDamp;
+      smoothGyroY += (gTargetY - smoothGyroY) * gyroDamp;
+      curHolo += ((!isDesktopNow ? 1 : 0) - curHolo) * (1 - Math.exp(-5.0 * dt));
       if (mouse.active) {
         if (mouse.px < -500) {
           mouse.px = mouse.targetPx;
@@ -724,8 +789,21 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
 
         const startRow = Math.max(0, col.head - col.length);
         const endRow = Math.min(totalRows - 1, col.head);
-        const depthParallax = col.depth === 0 ? 14 : col.depth === 1 ? 8 : 3;
-        const baseX = c * colWidth + colWidth * 0.5 - mouse.nx * depthParallax;
+        // On handhelds, split rain layers across the focal plane (+near / -deep) for true Spatial Scene depth
+        const depthParallax = gyroActiveMobile
+          ? col.depth === 0
+            ? 34
+            : col.depth === 1
+            ? 14
+            : -10
+          : col.depth === 0
+          ? 14
+          : col.depth === 1
+          ? 8
+          : 3;
+        const parallaxX = gyroActiveMobile ? smoothGyroX : mouse.nx;
+        const parallaxY = gyroActiveMobile ? -smoothGyroY : mouse.ny;
+        const baseX = c * colWidth + colWidth * 0.5 - parallaxX * depthParallax;
         const depthScale = col.depth === 0 ? 1.0 : col.depth === 1 ? 0.9 : 0.8;
         const drawSize = cellCss * depthScale;
         const halfDraw = drawSize * 0.5;
@@ -735,7 +813,7 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
 
         for (let r = startRow; r <= endRow; r++) {
           const baseY =
-            r * rowHeight + rowHeight * 0.5 - mouse.ny * depthParallax * 0.55;
+            r * rowHeight + rowHeight * 0.5 - parallaxY * depthParallax * 0.55;
           let drawX = baseX;
           let drawY = baseY;
           let highlighted = false;
@@ -830,60 +908,70 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
           posAttr.needsUpdate = true;
         }
 
-        // Exact DOM-anchored positioning + auto-scaling so 3D sculptures never overlap text
+        // Exact DOM-anchored positioning on desktop; full-bleed atmospheric Spatial Scene behind content on handhelds
         const isDesktop = viewW >= 1024;
         const sideMode = stageSideRef.current;
         const fovRad = (camera.fov * Math.PI) / 180;
-        const visibleHeight = 2 * Math.tan(fovRad * 0.5) * camera.position.z;
+        const visibleHeight = 2 * Math.tan(fovRad * 0.5) * 11.4;
         const visibleWidth = visibleHeight * (viewW / Math.max(1, viewH));
 
         let desiredX = !isDesktop
-          ? 0
+          ? 0.0
           : sideMode === "right"
           ? visibleWidth * 0.23
           : sideMode === "left"
           ? -visibleWidth * 0.27
           : 0.0;
         let desiredY = isDesktop ? 0.0 : 0.35;
-        let desiredZ = sideMode === "center" ? -2.4 : 0.0;
-        let desiredScale = isDesktop ? (sideMode === "center" ? 1.0 : 0.84) : 0.72;
+        let desiredZ = !isDesktop ? -0.6 : sideMode === "center" ? -2.4 : 0.0;
+        let desiredScale = isDesktop
+          ? sideMode === "center"
+            ? 1.0
+            : 0.84
+          : 0.86;
         const desiredOpacity = !isDesktop
-          ? 0.34
+          ? activeSectionRef.current === "hero"
+            ? 0.78
+            : 0.48
           : sideMode === "center"
           ? 0.34
           : 0.98;
 
         const anchors = stageAnchorsRef.current;
         const sec = activeSectionRef.current;
-        const anchorEl =
-          sec === "hero"
-            ? anchors?.hero.current ?? null
-            : sec === "about"
-            ? anchors?.about.current ?? null
-            : sec === "experience"
-            ? anchors?.experience.current ?? null
-            : null;
-        if (isDesktop && sideMode !== "center" && anchorEl) {
-          const rect = anchorEl.getBoundingClientRect();
-          if (rect.width > 40 && rect.height > 40) {
-            const cx = rect.left + rect.width * 0.5;
-            const cy = rect.top + rect.height * 0.5;
-            const ndcX = (cx / viewW) * 2 - 1;
-            const ndcY = -((cy / viewH) * 2 - 1);
 
-            desiredX = ndcX * (visibleWidth * 0.5);
-            // Clamp Y gently within viewport while keeping centered in the DOM frame
-            desiredY = Math.max(
-              -visibleHeight * 0.36,
-              Math.min(visibleHeight * 0.36, ndcY * (visibleHeight * 0.5))
-            );
-            desiredZ = 0;
+        if (isDesktop) {
+          const anchorEl =
+            sec === "hero"
+              ? anchors?.hero.current ?? null
+              : sec === "about"
+              ? anchors?.about.current ?? null
+              : sec === "experience"
+              ? anchors?.experience.current ?? null
+              : null;
+          if (sideMode !== "center" && anchorEl) {
+            const rect = anchorEl.getBoundingClientRect();
+            if (rect.width > 40 && rect.height > 40) {
+              const cx = rect.left + rect.width * 0.5;
+              const cy = rect.top + rect.height * 0.5;
+              const ndcX = (cx / viewW) * 2 - 1;
+              const ndcY = -((cy / viewH) * 2 - 1);
 
-            const boxWorldW = (rect.width / viewW) * visibleWidth;
-            const boxWorldH = (rect.height / viewH) * visibleHeight;
-            const fitDim = Math.min(boxWorldW, boxWorldH);
-            // Balanced scale: bold presence inside frame without overlapping adjacent text
-            desiredScale = Math.max(0.68, Math.min(0.96, (fitDim * 0.96) / 4.55));
+              desiredX = ndcX * (visibleWidth * 0.5);
+              desiredY = Math.max(
+                -visibleHeight * 0.36,
+                Math.min(visibleHeight * 0.36, ndcY * (visibleHeight * 0.5))
+              );
+              desiredZ = 0;
+
+              const boxWorldW = (rect.width / viewW) * visibleWidth;
+              const boxWorldH = (rect.height / viewH) * visibleHeight;
+              const fitDim = Math.min(boxWorldW, boxWorldH);
+              desiredScale = Math.max(
+                0.68,
+                Math.min(0.96, (fitDim * 0.96) / 4.55)
+              );
+            }
           }
         }
 
@@ -899,17 +987,26 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
 
         cloudUniforms.uTime.value = elapsedTotal;
         cloudUniforms.uOpacity.value = curOpacity;
+        cloudUniforms.uHolo.value = isDesktop ? 0.0 : curHolo;
+        cloudUniforms.uGyro.value.set(smoothGyroX, smoothGyroY);
         cloudUniforms.uMouse.value.set(
           mouse.active ? mouse.nx : 99,
           mouse.active ? mouse.ny : 99
         );
         cloudUniforms.uClickAge.value = clickAge;
 
-        // Smooth sculptural rotation + drag momentum
-        sculptureGroup.rotation.y =
-          elapsedTotal * 0.22 + mouse.nx * 0.24 + spin.rotY;
-        sculptureGroup.rotation.x =
-          0.24 + Math.sin(elapsedTotal * 0.3) * 0.08 - mouse.ny * 0.18 + spin.rotX;
+        // Smooth sculptural rotation (desktop: unchanged; mobile: subtle tilt paired with off-axis spatial camera)
+        if (!isDesktop) {
+          sculptureGroup.rotation.y =
+            elapsedTotal * 0.14 + smoothGyroX * 0.42 + spin.rotY;
+          sculptureGroup.rotation.x =
+            0.22 + Math.sin(elapsedTotal * 0.28) * 0.05 + smoothGyroY * 0.34 + spin.rotX;
+        } else {
+          sculptureGroup.rotation.y =
+            elapsedTotal * 0.22 + mouse.nx * 0.24 + spin.rotY;
+          sculptureGroup.rotation.x =
+            0.24 + Math.sin(elapsedTotal * 0.3) * 0.08 - mouse.ny * 0.18 + spin.rotX;
+        }
 
         // Wireframe structural cage appears smoothly in Hyper Lattice mode
         const wantCage = targetShapeRef.current === "lattice" ? 1 : 0;
@@ -922,10 +1019,34 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
           outerFrame.rotation.x = elapsedTotal * 0.08;
         }
 
-        // Subtle camera parallax that never pushes anchored sculptures out of frame
-        camera.position.x = mouse.nx * 0.18;
-        camera.position.y = mouse.ny * 0.12;
-        camera.lookAt(0, 0, 0);
+        // True Off-Axis Perspective (iOS Spatial Scene depth window) on handhelds; desktop 100% unchanged
+        if (!isDesktop) {
+          const scrollDriftY =
+            Math.sin((window.scrollY || 0) * 0.0024) * 1.1;
+          const eyeX = gyroActiveMobile
+            ? smoothGyroX * 3.4
+            : Math.sin(elapsedTotal * 0.42) * 0.85;
+          const eyeY = gyroActiveMobile
+            ? -smoothGyroY * 2.6
+            : scrollDriftY;
+
+          camera.position.set(eyeX, eyeY, 11.4);
+          camera.rotation.set(0, 0, 0);
+          camera.setViewOffset(
+            viewW,
+            viewH,
+            -(eyeX / visibleWidth) * viewW,
+            (eyeY / visibleHeight) * viewH,
+            viewW,
+            viewH
+          );
+        } else {
+          if (camera.view && camera.view.enabled) {
+            camera.clearViewOffset();
+          }
+          camera.position.set(mouse.nx * 0.18, mouse.ny * 0.12, 11.4);
+          camera.lookAt(0, 0, 0);
+        }
 
         renderer.render(scene, camera);
       }
@@ -956,7 +1077,7 @@ export const InteractiveLabCanvas: React.FC<InteractiveLabCanvasProps> = ({
         }
       }
     };
-  }, [enabled, dragSpinRef]);
+  }, [enabled, dragSpinRef, gyroRef]);
 
   return (
     <div

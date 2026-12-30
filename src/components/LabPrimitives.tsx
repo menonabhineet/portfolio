@@ -141,7 +141,7 @@ export const LabHud: React.FC<LabHudProps> = ({
   onToggleFx,
 }) => {
   return (
-    <div className="fixed bottom-4 right-4 z-40 hidden sm:flex items-center px-3 py-1.5 bg-[#080a0f]/92 border border-white/[0.09] rounded-full font-mono text-[10px]">
+    <div className="fixed bottom-4 right-4 z-40 hidden lg:flex items-center px-3 py-1.5 bg-[#080a0f]/92 border border-white/[0.09] rounded-full font-mono text-[10px]">
       <button
         type="button"
         onClick={onToggleFx}

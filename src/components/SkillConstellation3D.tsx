@@ -425,7 +425,7 @@ export const SkillConstellation3D: React.FC<SkillConstellation3DProps> = ({
       {viewMode === "globe" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           {/* LEFT 6 COLS: FLOATING BOX-FREE 3D SKILL GLOBE */}
-          <div className="lg:col-span-6 flex flex-col">
+          <div className="min-w-0 lg:col-span-6 flex flex-col">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-white/[0.08]">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -469,7 +469,7 @@ export const SkillConstellation3D: React.FC<SkillConstellation3DProps> = ({
           </div>
 
           {/* RIGHT 6 COLS: CLEAN HAIRLINE EVIDENCE INSPECTOR */}
-          <div className="lg:col-span-6 bg-[#050608]/88 lg:pl-7 lg:border-l border-white/[0.09] space-y-6">
+          <div className="min-w-0 lg:col-span-6 bg-[#050608]/80 p-4 sm:p-5 lg:border-l lg:border-white/[0.09] lg:p-0 lg:pl-7 lg:bg-transparent space-y-6">
             <div className="pb-4 border-b border-white/[0.09] flex items-end justify-between gap-4">
               <div>
                 <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-teal-400 mb-1.5">
@@ -581,7 +581,7 @@ export const SkillConstellation3D: React.FC<SkillConstellation3DProps> = ({
         </div>
       ) : (
         /* OPEN SWISS-EDITORIAL 4-ROW SKILL INDEX (ZERO DARK BOXES) */
-        <div className="divide-y divide-white/[0.09] border-y border-white/[0.09] bg-[#050608]/88">
+        <div className="divide-y divide-white/[0.09] border-y border-white/[0.09] bg-[#050608]/80 px-3 sm:px-4 lg:px-0 lg:bg-transparent">
           {CATEGORY_META.map((cat) => (
             <div
               key={cat.key}
@@ -596,7 +596,7 @@ export const SkillConstellation3D: React.FC<SkillConstellation3DProps> = ({
                 </h3>
               </div>
 
-              <div className="md:col-span-9 flex flex-wrap gap-2">
+              <div className="min-w-0 md:col-span-9 flex flex-wrap gap-2">
                 {resumeData.skills[cat.key].map((skill) => {
                   const isSelected =
                     selectedSkillFilter?.toLowerCase() === skill.toLowerCase();

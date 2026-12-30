@@ -27,11 +27,16 @@ html.lenis body {
   overflow: hidden;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
   line-height: 1.68;
-  overflow-x: hidden;
   text-rendering: optimizeLegibility;
 }
 

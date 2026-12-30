@@ -8,6 +8,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { ViewCounter } from "@/components/ViewCounter";
 import type {
   DragSpinState,
+  GyroTiltState,
   MilestoneShape,
 } from "@/components/InteractiveLabCanvas";
 import {
@@ -39,6 +40,7 @@ import {
   Search,
   MapPin,
   Move,
+  Compass,
 } from "lucide-react";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 
@@ -194,6 +196,14 @@ function InteractiveLabShell() {
     velY: 0,
     dragging: false,
   });
+  const gyroRef = useRef<GyroTiltState>({
+    targetX: 0,
+    targetY: 0,
+    active: false,
+  });
+  const gyroBaselinePitchRef = useRef<number | null>(null);
+  const iosSensorCleanupRef = useRef<(() => void) | null>(null);
+  const [needsIosMotionPerm, setNeedsIosMotionPerm] = useState(false);
   const lastDragPtrRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const heroStageRef = useRef<HTMLDivElement | null>(null);
   const aboutStageRef = useRef<HTMLDivElement | null>(null);
@@ -436,6 +446,233 @@ function InteractiveLabShell() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Shared handheld Spatial Scene sensor fusion (RelativeOrientationSensor -> deviceorientation -> devicemotion gravity)
+  const startHandheldSpatialSensors = useCallback(() => {
+    const gyroStateObj = gyroRef.current;
+    let activeSource: "none" | "generic" | "orientation" | "motion" = "none";
+
+    const updateSpatialTilt = (rollDeg: number, pitchDeg: number) => {
+      if (gyroBaselinePitchRef.current === null) {
+        gyroBaselinePitchRef.current = pitchDeg;
+      }
+      const relPitch = pitchDeg - gyroBaselinePitchRef.current;
+      // Responsive iOS Spatial Scene curve (sensitive to gentle wrist tilt, silky soft at extremes)
+      gyroStateObj.targetX = Math.tanh(rollDeg / 18);
+      gyroStateObj.targetY = Math.tanh(relPitch / 18);
+      gyroStateObj.active = true;
+    };
+
+    // 1. Modern W3C Generic Sensor API (60Hz hardware-fused quaternion on Android Chrome & Samsung Internet)
+    let genericSensor: {
+      quaternion?: number[];
+      start: () => void;
+      stop: () => void;
+      addEventListener: (type: string, cb: () => void) => void;
+    } | null = null;
+
+    const GenericSensorCtor = (
+      window as unknown as {
+        RelativeOrientationSensor?: new (opts: {
+          frequency: number;
+          referenceFrame: string;
+        }) => {
+          quaternion?: number[];
+          start: () => void;
+          stop: () => void;
+          addEventListener: (type: string, cb: () => void) => void;
+        };
+      }
+    ).RelativeOrientationSensor;
+
+    if (typeof GenericSensorCtor === "function") {
+      try {
+        genericSensor = new GenericSensorCtor({
+          frequency: 60,
+          referenceFrame: "screen",
+        });
+        genericSensor.addEventListener("reading", () => {
+          const q = genericSensor?.quaternion;
+          if (!q || q.length < 4) return;
+          const [qx, qy, qz, qw] = q;
+          // Project Earth-up vector (0,0,1) into screen coordinates (gimbal-lock-free)
+          const ux = 2 * (qx * qz - qw * qy);
+          const uy = 2 * (qy * qz + qw * qx);
+          const uz = 1 - 2 * (qx * qx + qy * qy);
+          const rollDeg =
+            (Math.atan2(-ux, Math.hypot(uy, uz)) * 180) / Math.PI;
+          const pitchDeg = (Math.atan2(uy, uz) * 180) / Math.PI;
+
+          if (activeSource === "none" || activeSource === "generic") {
+            activeSource = "generic";
+            updateSpatialTilt(rollDeg, pitchDeg);
+          }
+        });
+        genericSensor.addEventListener("error", () => {
+          genericSensor = null;
+        });
+        genericSensor.start();
+      } catch {
+        genericSensor = null;
+      }
+    }
+
+    // 2. Standard DeviceOrientation (iOS Safari, Firefox, Android fallback)
+    const handleOrientation = (e: DeviceOrientationEvent) => {
+      if (activeSource === "generic") return;
+      if (e.beta === null || e.gamma === null) return;
+      if (e.beta === 0 && e.gamma === 0 && activeSource === "none") return;
+
+      const angle = window.screen?.orientation?.angle ?? 0;
+      let rollDeg = e.gamma;
+      let pitchDeg = e.beta;
+      if (angle === 90) {
+        rollDeg = e.beta;
+        pitchDeg = -e.gamma;
+      } else if (angle === -90 || angle === 270) {
+        rollDeg = -e.beta;
+        pitchDeg = e.gamma;
+      }
+
+      activeSource = "orientation";
+      updateSpatialTilt(rollDeg, pitchDeg);
+    };
+
+    // 3. Gimbal-lock-free gravity vector fallback (devicemotion accelerationIncludingGravity)
+    const handleMotion = (e: DeviceMotionEvent) => {
+      if (activeSource === "generic" || activeSource === "orientation") return;
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x === null || g.y === null || g.z === null) return;
+      if (g.x === 0 && g.y === 0 && g.z === 0) return;
+
+      const angle = window.screen?.orientation?.angle ?? 0;
+      let gx = g.x;
+      let gy = g.y;
+      const gz = g.z;
+      if (angle === 90) {
+        gx = -g.y;
+        gy = g.x;
+      } else if (angle === -90 || angle === 270) {
+        gx = g.y;
+        gy = -g.x;
+      }
+
+      const rollDeg =
+        (Math.atan2(-gx, Math.hypot(gy, gz)) * 180) / Math.PI;
+      const pitchDeg = (Math.atan2(gy, gz) * 180) / Math.PI;
+
+      activeSource = "motion";
+      updateSpatialTilt(rollDeg, pitchDeg);
+    };
+
+    window.addEventListener("deviceorientation", handleOrientation, {
+      passive: true,
+    });
+    window.addEventListener("devicemotion", handleMotion, { passive: true });
+
+    return () => {
+      if (genericSensor) {
+        try {
+          genericSensor.stop();
+        } catch {
+          // ignore stop error
+        }
+      }
+      window.removeEventListener("deviceorientation", handleOrientation);
+      window.removeEventListener("devicemotion", handleMotion);
+      gyroStateObj.active = false;
+    };
+  }, []);
+
+  // Mobile/handheld-only Spatial Scene auto-start (zero effect on desktop >= 1024px)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.innerWidth >= 1024) return;
+
+    // ALWAYS start sensors immediately (default ON on Android/Samsung/Chrome)
+    const stopSensors = startHandheldSpatialSensors();
+
+    const DeviceOrientationWithPerm =
+      typeof DeviceOrientationEvent !== "undefined"
+        ? (DeviceOrientationEvent as unknown as {
+            requestPermission?: () => Promise<"granted" | "denied">;
+          })
+        : null;
+
+    // Only show one-tap iOS permission pill if requestPermission exists AND no sensor reading arrived
+    // (iOS Safari blocks events until tapped; Chrome/Android stream automatically without needing a tap)
+    let permCheckTimer: ReturnType<typeof setTimeout> | null = null;
+    if (
+      DeviceOrientationWithPerm &&
+      typeof DeviceOrientationWithPerm.requestPermission === "function"
+    ) {
+      const isIosDevice =
+        /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (isIosDevice) {
+        permCheckTimer = setTimeout(() => {
+          if (!gyroRef.current.active) {
+            setNeedsIosMotionPerm(true);
+          }
+        }, 650);
+      }
+    }
+
+    return () => {
+      if (permCheckTimer) clearTimeout(permCheckTimer);
+      stopSensors();
+      iosSensorCleanupRef.current?.();
+      iosSensorCleanupRef.current = null;
+    };
+  }, [startHandheldSpatialSensors]);
+
+  const handleEnableIosSpatial = useCallback(async () => {
+    const DeviceOrientationWithPerm =
+      typeof DeviceOrientationEvent !== "undefined"
+        ? (DeviceOrientationEvent as unknown as {
+            requestPermission?: () => Promise<"granted" | "denied">;
+          })
+        : null;
+
+    const DeviceMotionWithPerm =
+      typeof DeviceMotionEvent !== "undefined"
+        ? (DeviceMotionEvent as unknown as {
+            requestPermission?: () => Promise<"granted" | "denied">;
+          })
+        : null;
+
+    try {
+      let granted = false;
+      if (
+        DeviceOrientationWithPerm &&
+        typeof DeviceOrientationWithPerm.requestPermission === "function"
+      ) {
+        const res = await DeviceOrientationWithPerm.requestPermission();
+        if (res === "granted") granted = true;
+      }
+      if (
+        DeviceMotionWithPerm &&
+        typeof DeviceMotionWithPerm.requestPermission === "function"
+      ) {
+        try {
+          const res = await DeviceMotionWithPerm.requestPermission();
+          if (res === "granted") granted = true;
+        } catch {
+          // orientation permission alone is sufficient
+        }
+      }
+
+      if (granted) {
+        gyroBaselinePitchRef.current = null;
+        iosSensorCleanupRef.current?.();
+        iosSensorCleanupRef.current = startHandheldSpatialSensors();
+      }
+    } catch {
+      // ignore denied permission
+    } finally {
+      setNeedsIosMotionPerm(false);
+    }
+  }, [startHandheldSpatialSensors]);
+
   // Deterministic scroll-position section spy (immune to fast scrolling / Lenis jumps)
   useEffect(() => {
     let rafId = 0;
@@ -532,7 +769,7 @@ function InteractiveLabShell() {
   ];
 
   return (
-    <div className="relative min-h-screen bg-[#050608] font-sans selection:bg-teal-400 selection:text-[#050608] text-[#f4f5f7] overflow-x-hidden">
+    <div className="relative min-h-screen bg-[#050608] font-sans selection:bg-teal-400 selection:text-[#050608] text-[#f4f5f7] overflow-x-clip">
       <ScrollProgressBar />
 
       {/* LIVE 3D MILESTONE REBUILDING ENGINE + CRISP STEPPED BINARY RAIN */}
@@ -543,13 +780,29 @@ function InteractiveLabShell() {
         stageSide={stageSide}
         stageAnchors={stageAnchors}
         dragSpinRef={dragSpinRef}
+        gyroRef={gyroRef}
       />
 
-      {/* MINIMAL 3D MODE TOGGLE */}
+      {/* MINIMAL 3D MODE TOGGLE (DESKTOP) */}
       <LabHud
         fxEnabled={fxEnabled}
         onToggleFx={() => setFxEnabled((prev) => !prev)}
       />
+
+      {/* iOS-ONLY ONE-TAP SPATIAL 3D PERMISSION PILL (disappears once enabled; hidden on Android & desktop) */}
+      {fxEnabled && needsIosMotionPerm && (
+        <div className="fixed bottom-4 right-4 z-40 lg:hidden">
+          <button
+            type="button"
+            onClick={handleEnableIosSpatial}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#080a0f]/92 border border-teal-400/40 rounded-full font-mono text-[10px] text-[#f4f5f7] shadow-lg active:scale-95 transition-transform"
+            title="Enable Spatial 3D gyroscope motion"
+          >
+            <Compass size={12} className="text-teal-400" />
+            <span>Enable Spatial 3D</span>
+          </button>
+        </div>
+      )}
 
       {/* MINIMAL EDITORIAL STICKY HEADER (Single Unified Cmd+K Command Palette) */}
       <header
@@ -710,20 +963,30 @@ function InteractiveLabShell() {
         </AnimatePresence>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl px-6 md:px-10">
+      <main className="relative z-10 mx-auto max-w-6xl px-5 sm:px-6 md:px-10">
         {/* ==============================================================
             HERO: OPEN MONOCHROME EDITORIAL + DRAG-TO-SPIN 3D HYPER LATTICE
         ============================================================== */}
         <section
           id="hero"
-          className="min-h-screen flex items-center pt-28 pb-16 relative"
+          className="min-h-screen flex items-center pt-24 pb-14 lg:pt-28 lg:pb-16 relative"
         >
+          {/* Soft seamless mobile-only radial backdrop behind Hero text (zero boxes; desktop untouched) */}
+          <div
+            aria-hidden="true"
+            className="lg:hidden absolute inset-x-0 top-16 bottom-8 -z-10 pointer-events-none"
+            style={{
+              background:
+                "radial-gradient(ellipse 92% 62% at 50% 47%, rgba(5, 6, 8, 0.78) 0%, rgba(5, 6, 8, 0.36) 62%, transparent 100%)",
+            }}
+          />
+
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-              className="lg:col-span-7 flex flex-col items-start"
+              className="min-w-0 lg:col-span-7 flex flex-col items-start"
             >
               <div className="inline-flex items-center gap-2.5 pb-3 mb-7 border-b border-white/[0.12] text-xs font-mono text-[#8b92a1]">
                 <span className="relative flex h-2 w-2">
@@ -746,11 +1009,11 @@ function InteractiveLabShell() {
                 Hi, my name is
               </p>
 
-              <h1 className="font-display text-5xl sm:text-6xl lg:text-[5rem] font-bold tracking-[-0.04em] text-[#f4f5f7] mb-3 leading-[0.96]">
+              <h1 className="font-display text-[2.45rem] sm:text-6xl lg:text-[5rem] font-bold tracking-[-0.04em] text-[#f4f5f7] mb-3 leading-[0.98]">
                 Abhineet Menon
               </h1>
 
-              <h2 className="font-display text-2xl sm:text-3xl lg:text-[2.1rem] font-medium text-[#8b92a1] mb-7 tracking-[-0.025em]">
+              <h2 className="font-display text-xl sm:text-3xl lg:text-[2.1rem] font-medium text-[#a3acb9] lg:text-[#8b92a1] mb-6 lg:mb-7 tracking-[-0.025em]">
                 <DecodeText
                   text="Software, Data & AI Engineer."
                   durationMs={420}
@@ -758,7 +1021,7 @@ function InteractiveLabShell() {
                 />
               </h2>
 
-              <p className="text-[15.5px] sm:text-base text-[#d6dce6] mb-9 max-w-[58ch] leading-[1.78]">
+              <p className="text-[15.5px] sm:text-base text-[#edf1f7] lg:text-[#d6dce6] mb-8 lg:mb-9 max-w-[58ch] leading-[1.78]">
                 MS in Computer Science graduate from UIC (4.0 GPA) with 2+ years
                 of enterprise data engineering experience at LTIMindtree.
                 Currently building real-time multimodal AI memory and evaluation
@@ -766,7 +1029,7 @@ function InteractiveLabShell() {
                 scheduling, and backend systems at Shop SCOUT.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 mb-12">
+              <div className="flex flex-wrap items-center gap-3 mb-10 lg:mb-12">
                 <button
                   type="button"
                   onClick={() => scrollToSection("projects")}
@@ -778,7 +1041,7 @@ function InteractiveLabShell() {
                 <button
                   type="button"
                   onClick={() => handleOpenResumeModal("hero_cta")}
-                  className="px-5 py-3 bg-[#080a0f] border border-white/[0.15] text-[#f4f5f7] font-medium text-sm hover:border-teal-400/60 hover:text-teal-300 transition-colors cursor-pointer inline-flex items-center gap-2"
+                  className="px-5 py-3 bg-[#080a0f]/95 border border-white/[0.18] lg:bg-[#080a0f] lg:border-white/[0.15] text-[#f4f5f7] font-medium text-sm hover:border-teal-400/60 hover:text-teal-300 transition-colors cursor-pointer inline-flex items-center gap-2"
                 >
                   <FileText size={15} className="text-teal-400" />
                   <span>View Resume</span>
@@ -786,14 +1049,14 @@ function InteractiveLabShell() {
                 <button
                   type="button"
                   onClick={() => scrollToSection("contact")}
-                  className="px-5 py-3 border border-white/[0.1] text-[#d6dce6] font-medium text-sm hover:border-white/30 hover:text-white transition-colors cursor-pointer"
+                  className="px-5 py-3 bg-[#050608]/80 lg:bg-transparent border border-white/[0.14] lg:border-white/[0.1] text-[#e4e9f2] lg:text-[#d6dce6] font-medium text-sm hover:border-white/30 hover:text-white transition-colors cursor-pointer"
                 >
                   Get In Touch
                 </button>
                 <button
                   type="button"
                   onClick={copyEmailToClipboard}
-                  className="px-4 py-3 text-[#8b92a1] font-mono text-xs hover:text-teal-300 transition-colors cursor-pointer inline-flex items-center gap-2"
+                  className="px-4 py-3 text-[#a3acb9] lg:text-[#8b92a1] font-mono text-xs hover:text-teal-300 transition-colors cursor-pointer inline-flex items-center gap-2"
                   title="Copy menonabhineet@gmail.com"
                 >
                   {copiedEmail ? (
@@ -805,7 +1068,7 @@ function InteractiveLabShell() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 border-t border-white/[0.09] w-full font-mono text-[11px] text-[#8b92a1]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 border-t border-white/[0.1] lg:border-white/[0.09] w-full font-mono text-[11px] text-[#9aa3b2] lg:text-[#8b92a1]">
                 <span className="text-teal-400 uppercase tracking-[0.14em]">
                   Core Focus
                 </span>
@@ -816,7 +1079,7 @@ function InteractiveLabShell() {
                   "Next.js & TypeScript",
                 ].map((item, i) => (
                   <span key={item} className="inline-flex items-center gap-4">
-                    <span className="text-[#d6dce6]">{item}</span>
+                    <span className="text-[#e4e9f2] lg:text-[#d6dce6]">{item}</span>
                     {i < 3 && <span className="text-white/20">/</span>}
                   </span>
                 ))}
@@ -859,8 +1122,8 @@ function InteractiveLabShell() {
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-stretch">
-            <div className="lg:col-span-7 bg-[#050608]/85 flex flex-col justify-between space-y-8">
-              <p className="text-base sm:text-[17px] text-[#e2e7f0] leading-[1.82]">
+            <div className="min-w-0 lg:col-span-7 bg-[#050608]/80 p-4 sm:p-5 lg:p-0 lg:bg-transparent flex flex-col justify-between space-y-7 lg:space-y-8">
+              <p className="text-[15px] sm:text-[17px] text-[#e6ebf3] lg:text-[#e2e7f0] leading-[1.8]">
                 {resumeData.about}
               </p>
 
@@ -874,11 +1137,11 @@ function InteractiveLabShell() {
                     label: "Featured Projects",
                   },
                 ].map((stat) => (
-                  <div key={stat.label} className="py-5 px-3 sm:px-5 first:pl-0">
-                    <p className="font-display font-bold text-2xl sm:text-3xl text-[#f4f5f7] tracking-tight">
+                  <div key={stat.label} className="py-4 sm:py-5 px-2.5 sm:px-5 first:pl-0">
+                    <p className="font-display font-bold text-lg sm:text-3xl text-[#f4f5f7] tracking-tight">
                       {stat.value}
                     </p>
-                    <p className="font-mono text-[11px] text-[#8b92a1] mt-1">
+                    <p className="font-mono text-[10px] sm:text-[11px] text-[#8b92a1] mt-1">
                       {stat.label}
                     </p>
                   </div>
@@ -987,7 +1250,7 @@ function InteractiveLabShell() {
             titleAccent="Credentials"
           />
 
-          <div className="divide-y divide-white/[0.09] border-y border-white/[0.09] bg-[#050608]/88">
+          <div className="divide-y divide-white/[0.09] border-y border-white/[0.09] bg-[#050608]/80 px-3 sm:px-4 lg:px-0 lg:bg-transparent">
             {resumeData.education.map((edu, idx) => {
               const parts = edu.description.split(" | ");
               const gpaSegment = parts[0] || "";
@@ -1025,7 +1288,7 @@ function InteractiveLabShell() {
                   </div>
 
                   {/* Right Degree + Institution + Coursework */}
-                  <div className="lg:col-span-9">
+                  <div className="min-w-0 lg:col-span-9">
                     <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#f4f5f7] leading-snug">
                       {edu.school}
                     </h3>
@@ -1076,7 +1339,7 @@ function InteractiveLabShell() {
           id="contact"
           className="py-24 sm:py-32 text-center max-w-3xl mx-auto"
         >
-          <div className="border-t border-white/[0.12] pt-12 bg-[#050608]/85 px-4 sm:px-8 pb-8">
+          <div className="border-t border-white/[0.12] pt-12 bg-[#050608]/80 lg:bg-[#050608]/85 px-4 sm:px-8 pb-8">
             <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-teal-400 mb-4">
               06 / Establish Connection
             </p>

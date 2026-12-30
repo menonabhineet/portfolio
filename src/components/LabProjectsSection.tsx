@@ -443,7 +443,7 @@ export const LabProjectsSection: React.FC<LabProjectsSectionProps> = ({
             </button>
           )}
 
-          <div className="relative flex items-center min-w-[230px] sm:min-w-[260px]">
+          <div className="relative flex items-center w-full sm:w-auto sm:min-w-[260px]">
             <Search
               size={14}
               className="absolute left-0 text-[#8b92a1] pointer-events-none"
@@ -525,7 +525,7 @@ export const LabProjectsSection: React.FC<LabProjectsSectionProps> = ({
         ============================================================== */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 lg:items-stretch">
           {/* LEFT 7 COLS: FIXED-HEIGHT SCROLLABLE NUMBERED INDEX (~7 VISIBLE AT ONCE) */}
-          <div className="lg:col-span-7 lg:h-[580px] border border-white/[0.09] bg-[#050608]/90 flex flex-col overflow-hidden">
+          <div className="min-w-0 lg:col-span-7 lg:h-[580px] border border-white/[0.09] bg-[#050608]/85 lg:bg-[#050608]/90 flex flex-col overflow-hidden">
             <div
               data-lenis-prevent
               className="flex-1 max-h-[540px] lg:max-h-none overflow-y-auto divide-y divide-white/[0.08] custom-scrollbar"
@@ -542,7 +542,15 @@ export const LabProjectsSection: React.FC<LabProjectsSectionProps> = ({
                       rowRefs.current[idx] = el;
                     }}
                     onMouseEnter={() => onChangeProjectIndex(idx)}
-                    onClick={() => onChangeProjectIndex(idx)}
+                    onClick={() => {
+                      onChangeProjectIndex(idx);
+                      if (
+                        typeof window !== "undefined" &&
+                        window.innerWidth < 1024
+                      ) {
+                        setDrawerProject(project);
+                      }
+                    }}
                     className={`group py-3.5 px-3.5 sm:px-4 transition-colors cursor-pointer ${
                       isSelected
                         ? "bg-white/[0.045]"
@@ -684,7 +692,7 @@ export const LabProjectsSection: React.FC<LabProjectsSectionProps> = ({
         /* ==============================================================
            MODE 2: OPEN 2-COLUMN EDITORIAL SHOWCASE (ZERO CLUNKY BOXES)
         ============================================================== */
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-9 gap-y-11 bg-[#050608]/88 py-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-x-9 gap-y-11 bg-[#050608]/80 px-4 sm:px-5 lg:px-0 lg:bg-transparent py-5 lg:py-4">
           {filteredProjects.map((project, idx) => {
             const primaryHref = project.liveUrl || project.link.href || "";
             const num = String(idx + 1).padStart(2, "0");

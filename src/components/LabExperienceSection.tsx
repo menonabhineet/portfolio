@@ -151,7 +151,7 @@ export const LabExperienceSection: React.FC<LabExperienceSectionProps> = ({
 
       {viewMode === "stage" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-          {/* LEFT 4 COLS: OPEN TRANSPARENT VIEWPORT FOR LIVE 3D COMPANY SCULPTURE */}
+          {/* LEFT 4 COLS: OPEN TRANSPARENT VIEWPORT FOR LIVE 3D COMPANY SCULPTURE (DESKTOP UNCHANGED) */}
           <div className="hidden lg:flex lg:col-span-4 flex-col justify-between min-h-[440px] py-1 select-none relative">
             {/* Minimal corner reticle header */}
             <div className="flex items-center justify-between border-t border-white/[0.12] pt-2.5">
@@ -212,8 +212,8 @@ export const LabExperienceSection: React.FC<LabExperienceSectionProps> = ({
             </div>
           </div>
 
-          {/* RIGHT 8 COLS: ZERO-SCROLL MONOCHROME EDITORIAL PANEL */}
-          <div className="lg:col-span-8 bg-[#050608]/88 lg:pl-6 lg:border-l border-white/[0.09] flex flex-col justify-between">
+          {/* RIGHT 8 COLS: ZERO-SCROLL MONOCHROME EDITORIAL PANEL (CLEAN READABILITY ON MOBILE, DESKTOP UNCHANGED) */}
+          <div className="min-w-0 lg:col-span-8 bg-[#050608]/80 p-4 sm:p-5 lg:border-l lg:border-white/[0.09] lg:p-0 lg:pl-6 lg:bg-transparent flex flex-col justify-between">
             {/* Compact Horizontal Company Selector Strip */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-3 border-b border-white/[0.09] custom-scrollbar">
               {work.map((job, idx) => {
@@ -475,7 +475,7 @@ export const LabExperienceSection: React.FC<LabExperienceSectionProps> = ({
         </div>
       ) : (
         /* ALL ROLES COMPACT EDITORIAL LIST */
-        <div className="divide-y divide-white/[0.09] bg-[#050608]/88">
+        <div className="divide-y divide-white/[0.09] bg-[#050608]/80 px-3 sm:px-4 lg:px-0 lg:bg-transparent">
           {work.map((job, idx) => (
             <div key={job.company} className="py-8 first:pt-2">
               <div className="flex flex-wrap items-baseline justify-between gap-3 mb-3">
